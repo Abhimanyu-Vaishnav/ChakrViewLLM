@@ -101,3 +101,8 @@
 - **Date:** 2026-11-30
 - **Context:** NR-074 evaluated 120 nonce-entity/correction cases: Pure Neural = 0/120 (0.0%), Runtime Memory = 0/120 (0.0%), Hybrid Deterministic Fact Store = 90/120 (75.0%).
 - **Decision:** Select **Decision B: Runtime memory works, but pure neural factual retention remains weak.** Keep deterministic fact store strictly separated from pure neural claims.
+
+### Decision 021: NR-075 Hybrid CLI Integration & Mode Transparency
+- **Date:** 2026-11-30
+- **Context:** NR-075 integrated `--mode {neural,memory,hybrid}` into `chat_cli.py`, added Hindi/Hinglish extraction to `conversation_manager.py`, and passed 30/30 adversarial tests + 90/120 benchmark cases.
+- **Decision:** Select **Decision A: Hybrid CLI integration validated; pure neural copying still weak.** Keep `[FactStore]` and `[Neural]` outputs explicitly labeled.

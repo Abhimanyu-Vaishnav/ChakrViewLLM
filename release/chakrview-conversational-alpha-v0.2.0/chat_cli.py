@@ -1,4 +1,4 @@
-"""NR-073 Part A & C: ChakrView Conversational Alpha v0.2.1 CLI."""
+"""NR-075 Phase 2: ChakrView Conversational Alpha v0.2.1 CLI with Selectable Modes."""
 import argparse
 import sys
 from pathlib import Path
@@ -40,6 +40,7 @@ def main():
     parser = argparse.ArgumentParser(description="ChakrView Conversational Alpha v0.2.1 CLI")
     parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     parser.add_argument("--temperature", type=float, default=0.0)
+    parser.add_argument("--mode", choices=["neural", "memory", "hybrid"], default="hybrid")
     args = parser.parse_args()
 
     tokenizer, _ = load_tokenizer_artifacts(str(PKG_DIR / "vocab_4096"))
@@ -49,8 +50,9 @@ def main():
     model.eval()
 
     mgr = ConversationManager(tokenizer)
-    print(f"ChakrView Conversational Alpha v0.2.1 ({args.device}) | ID: {mgr.conversation_id}")
-    print("Commands: /import <file>, /export <file>, /context, /memory, /reset, /quit")
+    mode = args.mode
+    print(f"ChakrView Conversational Alpha v0.2.1 ({args.device}) | Mode: {mode} | ID: {mgr.conversation_id}")
+    print("Commands: /mode <neural|memory|hybrid>, /import <file>, /export <file>, /context, /memory, /reset, /quit")
     while True:
         try:
             user_in = input("\nYou: ").strip()
@@ -60,6 +62,12 @@ def main():
             continue
         if user_in == "/quit":
             break
+        if user_in.startswith("/mode "):
+            new_m = user_in.split(" ", 1)[1].strip().lower()
+            if new_m in ("neural", "memory", "hybrid"):
+                mode = new_m
+                print(f"[Mode] Switched to {mode}")
+            continue
         if user_in == "/reset":
             mgr.reset()
             print(f"[Reset] New conversation ID: {mgr.conversation_id}")
@@ -69,6 +77,8 @@ def main():
             continue
         if user_in == "/memory":
             print("[Memory Summary]", mgr.archived_summary or "(none)")
+            print("[Fact Store]", mgr.fact_store)
+            print("[Corrections]", mgr.correction_history)
             continue
         if user_in.startswith("/export "):
             out_p = user_in.split(" ", 1)[1].strip()
@@ -82,10 +92,16 @@ def main():
             continue
 
         mgr.add_turn("user", user_in)
+        if mode == "hybrid":
+            fact_ans = mgr.query_fact_store(user_in)
+            if fact_ans is not None:
+                mgr.add_turn("assistant", fact_ans)
+                print(f"ChakrView [FactStore]: {fact_ans}")
+                continue
         ids = mgr.build_prompt_ids()
         reply = generate_reply(model, tokenizer, ids, temperature=args.temperature, device=args.device)
         mgr.add_turn("assistant", reply)
-        print(f"ChakrView: {reply}")
+        print(f"ChakrView [Neural]: {reply}")
 
 
 if __name__ == "__main__":

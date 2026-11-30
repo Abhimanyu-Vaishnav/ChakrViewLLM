@@ -1,4 +1,4 @@
-"""NR-074 Phase 3: ConversationManager with Deterministic Fact Store & Correction Tracking."""
+"""NR-075 Phase 2-3: ConversationManager with EN/HI/Hinglish Deterministic Fact Store."""
 import json
 import re
 import uuid
@@ -25,16 +25,20 @@ class ConversationManager:
             self._extract_deterministic_facts(text, turn_idx)
 
     def _extract_deterministic_facts(self, text: str, turn_idx: int):
+        # Support English, Hindi (Devanagari), and Hinglish without capturing trailing है/हूँ/hai/hoon
         patterns = [
-            ("project_code", r"(?:project\s+code\s+is|प्रयोगशाला\s+का\s+कोड)\s+([A-Za-z0-9\-]+)"),
-            ("project_name", r"(?:project\s+ka\s+naam)\s+([A-Za-z0-9\-]+)"),
-            ("location", r"(?:live\s+in|moved\s+to)\s+([A-Za-z0-9\-]+)"),
-            ("name", r"(?:my\s+name\s+is|mera\s+naam)\s+([A-Za-z0-9\-]+)"),
+            ("project_code", r"(?:project\s+code\s+is|प्रोजेक्ट\s+कोड|प्रयोगशाला\s+का\s+कोड|project\s+code)\s+([A-Za-z0-9\-\u0900-\u097F]+)"),
+            ("project_name", r"(?:project\s+ka\s+naam|प्रोजेक्ट\s+का\s+नाम)\s+([A-Za-z0-9\-\u0900-\u097F]+)"),
+            ("location", r"(?:live\s+in|moved\s+to)\s+([A-Za-z0-9\-\u0900-\u097F]+)"),
+            ("location", r"(?:मैं|Main)\s+([A-Za-z0-9\-\u0900-\u097F]+)\s+(?:में\s+रहता\s+हूँ|mein\s+rehta\s+hoon)"),
+            ("name", r"(?:my\s+name\s+is|mera\s+naam|मेरा\s+नाम)\s+([A-Za-z0-9\-\u0900-\u097F]+)"),
         ]
         for key, pat in patterns:
             m = re.search(pat, text, re.IGNORECASE)
             if m:
-                val = m.group(1).rstrip(".,!?")
+                val = m.group(1).rstrip(".,!?।")
+                if val.lower() in ("hai", "hoon", "है", "हूँ", "kya", "what", "where"):
+                    continue
                 if key in self.fact_store and self.fact_store[key] != val:
                     self.correction_history.append({
                         "key": key, "old": self.fact_store[key], "new": val, "turn": turn_idx
@@ -45,11 +49,11 @@ class ConversationManager:
         q = query.lower()
         if "code" in q or "कोड" in query:
             return self.fact_store.get("project_code")
-        if "project" in q and ("naam" in q or "name" in q):
+        if ("project" in q or "प्रोजेक्ट" in query) and ("naam" in q or "name" in q or "नाम" in query):
             return self.fact_store.get("project_name")
-        if "live" in q or "city" in q:
+        if "live" in q or "city" in q or "रहते" in query or "rehte" in q or "kahan" in q or "कहाँ" in query:
             return self.fact_store.get("location")
-        if "name" in q or "naam" in q:
+        if "name" in q or "naam" in q or "नाम" in query:
             return self.fact_store.get("name")
         return None
 
