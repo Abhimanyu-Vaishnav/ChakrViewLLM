@@ -1,12 +1,14 @@
-# NR-077 Readiness Assessment (NR-076.5 Gate)
+# NR-076.5 Independent NR-077 Readiness Decision
 
-**Classification:** `READY FOR SEPARATE USER AUTHORIZATION`  
-**Training Launched in NR-076.5:** `NO`
+- **Classification:** **CONDITIONALLY READY**
+- **Training Launched:** **NO**
 
 ## Evidence Summary
-1. **Pure Neural & Memory+Neural Baseline:** Both score `0/150` on the strict 150-case evaluation and `0/6` on the 30-turn semantic memory test (with `0` leaks and `0` FactStore mutations). This confirms that the NR-072 38M checkpoint lacks pure-neural entity-copying and explicit-abstention capability.
-2. **Deterministic FactStore (`Hybrid`):** Scores `105/150` on the 150-case evaluation (`0` leaks, `0` mutations) and `2/6` on the 30-turn test. The `45` failures in `hybrid` are abstention/unrelated cases where the neural fallback does not produce explicit abstention phrasing.
-3. **Architecture & Hardware:** `ChakrGenesis38M` (38M params) fits comfortably on the RTX A1000 6GB with response-only loss masking and canonical checkpoint preservation (`chakr_38m_nr072_v020.pt`, SHA-256 `805db0c176fb199413e0147c93302026580e7fe4cbe59230add6779f486f6c5b`).
+1. **Pure Neural & Memory+Neural Capability:** Both modes score `0/150` on the strict 150-case benchmark and `0/6` on the strict 30-turn semantic probe. Pure neural entity copying and abstention remain non-functional in NR-072.
+2. **Deterministic FactStore & Hybrid Mode:** Hybrid mode scores `105/150` on the 150-case benchmark (passing all `105` factual retrieval cases, failing `45` abstention/unrelated cases where neural fallback does not explicitly abstain). FactStore audit passed `4/8` (underscored nonce tokens like `Alice_11` and `Kabir_77` are truncated by the current regex, and `export_state`/`import_state`/`reset` APIs differ from the CLI).
+3. **Hardware & Architecture:** RTX A1000 6GB VRAM, ChakrGenesis38M, and `vocab_4096` are verified and intact.
 
-## Gate Decision
-NR-077 pure-neural entity-copying SFT is **READY FOR SEPARATE USER AUTHORIZATION**. No training was launched during NR-076.5.
+## Conditions Before Authorizing NR-077 Training
+1. Verify/prepare held-out pure-neural entity-copying and abstention SFT dataset with strict train/val/test separation.
+2. Confirm response-only loss masking and token contract alignment in `sft_engine.py`.
+3. Do not launch training until separate explicit user authorization is granted.

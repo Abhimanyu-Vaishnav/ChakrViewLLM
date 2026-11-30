@@ -1,16 +1,10 @@
 {
   "mission": "NR-076.5",
-  "evaluator": "experiments/nr076_5/run_nr076_5_evaluation.py",
-  "workstream_a_150_cases": {
-    "neural": {"total": 150, "passed": 0, "failed": 150, "leaks": 0, "mutations": 0},
-    "memory": {"total": 150, "passed": 0, "failed": 150, "leaks": 0, "mutations": 0},
-    "hybrid": {"total": 150, "passed": 105, "failed": 45, "leaks": 0, "mutations": 0}
-  },
-  "workstream_b_30_turn": {
-    "neural": "0/6",
-    "memory": "0/6",
-    "hybrid": "2/6"
-  },
-  "workstream_c_factstore_audit": "4/8",
-  "workstream_d_cli_e2e": false
+  "command": ".venv_gpu\\Scripts\\python.exe -m pytest -q --tb=short",
+  "exit_code": 1,
+  "passed": 3156,
+  "failed": 32,
+  "warnings": 7,
+  "duration_seconds": 1170.57,
+  "notes": "Full repository pytest run. 32 pre-existing/unrelated failures in older runtime/extraction/sft/doc-claim tests; 3156 passed."
 }

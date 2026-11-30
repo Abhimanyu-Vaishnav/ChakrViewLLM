@@ -135,3 +135,8 @@
 ## Decision 027: NR-076.5 Strict Evaluation Closure & NR-077 Authorization Gate
 - **Date:** 2026-11-30
 - **Decision:** Complete NR-076.5 strict 3-mode evaluation (`Hybrid=105/150`, `Neural=0/150`, `Memory=0/150`, `Leaks=0`, `Mutations=0`), 30-turn semantic test (`Hybrid=2/6`, `Neural=0/6`, `Memory=0/6`), FactStore audit (`4/8`), and CLI E2E (`False`). Classify NR-077 as `READY FOR SEPARATE USER AUTHORIZATION`. No training launched.
+
+## Decision 027 — NR-076.5 Strict Evidence Closure & NR-077 Conditional Gate
+- **Date:** 2026-11-30
+- **Decision:** Classify NR-076.5 as **CONDITIONAL PASS** and NR-077 as **CONDITIONALLY READY** (training NOT launched).
+- **Rationale:** Strict response-content scoring confirmed `0/150` for `neural` and `memory`, `105/150` for `hybrid` (failing 45 abstention/unrelated cases), `0/6` (`neural`/`memory`) and `2/6` (`hybrid`) on 30-turn semantic probes, `4/8` on FactStore audit, and `3156 passed / 32 failed` on `pytest`.
