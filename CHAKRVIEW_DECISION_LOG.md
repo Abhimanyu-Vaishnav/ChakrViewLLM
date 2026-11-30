@@ -21,3 +21,8 @@
 - **Date:** 2026-11-28
 - **Context:** Following the CV-24H release and HF-01 through HF-05 verification missions, the conversational alpha package was uploaded to Hugging Face repository `AbhimanyuVaishnav/chakrview-conversational-alpha`.
 - **Decision:** Enforce strictly private visibility (`private: True`) on Hugging Face. The model is an early engineering research preview trained on ~4.17M tokens; public availability must remain withheld until larger-scale pretraining and safety filters are validated.
+
+### Decision 005: Root-Cause Demarcation of 38M Conversational Limitations
+- **Date:** 2026-11-30
+- **Context:** Mission NR-059 audited the conversational failure modes across 120 benchmark prompts, decoding parameter sweeps, and gradient backpropagation.
+- **Decision:** Formally record that the primary root cause of conversational deficits is severe data scale deficiency (4.17M pretrain tokens, 63.3k SFT tokens vs. ~750M Chinchilla target), coupled with single-turn training formatting and token ID 2 delimiter overload. Future training iterations must not proceed until pretraining volume reaches $\ge 25$M–$50$M tokens and SFT datasets include true multi-turn sequences.
