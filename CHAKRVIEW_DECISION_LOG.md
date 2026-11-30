@@ -66,3 +66,8 @@
 - **Date:** 2026-11-30
 - **Context:** NR-067 audited V7.1 (5,014,371 tokens), V8 (151,747 tokens, missing `revid`/`license_url`), SFT V5 (7,297 records, 0 role/empty errors, 0 pairwise leakage), and ran 7/7 invalid-fixture tests.
 - **Decision:** Issue separate verdicts: Single-turn SFT = **READY FOR SEPARATE AUTHORIZATION**; Verified-license pretraining, Genuine multi-turn SFT, and 35M pretraining = **NOT READY**. Production training remains sealed.
+
+### Decision 014: NR-068 Audit-System Validation & SFT V5 Deep Validation
+- **Date:** 2026-11-30
+- **Context:** NR-068 replaced toy fixture tests with real integration tests against `audit_pipeline.py`, repaired V8 Wikipedia `pageid`/`revid`/`canonicalurl` provenance via API, and deep-validated SFT V5 (7,297 records, 0 role/empty errors).
+- **Decision:** Recommend **Single-turn SFT V5 experiment** for separate user authorization; keep Multi-turn SFT, Verified-license pretraining, and 35M pretraining **NOT READY**. Production training remains sealed.
