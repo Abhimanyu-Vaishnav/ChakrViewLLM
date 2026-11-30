@@ -81,3 +81,8 @@
 - **Date:** 2026-11-30
 - **Context:** NR-070 resolved the `ChakrMicro` vs `ChakrGenesis38M` mismatch in `chakrview/training/sft_engine.py` by defaulting `SFTConfig.model_arch = "ChakrGenesis38M"`, verified strict 38M checkpoint loading, and passed a 10-step SFT V5 pilot (`train 6.0796->4.0083`, `val 5.0867->3.9454`).
 - **Decision:** Production SFT engine is aligned and verified; production training remains sealed pending separate user authorization.
+
+### Decision 017: NR-071 Conversational Alpha v0.1.0 Release Packaging
+- **Date:** 2026-11-30
+- **Context:** NR-071 trained `ChakrGenesis38M` for 600 steps on 7,303 dialogues (`val_loss: 5.0507 -> 0.5550`), packaged standalone `chat_cli.py` + `conversation_manager.py`, and improved 14-track pure-neural accuracy from 9.52% to 14.29%.
+- **Decision:** Classify as **Outcome B: LIMITED EXPERIMENTAL ALPHA READY** with honest limitations; preserve private HF repository visibility.
