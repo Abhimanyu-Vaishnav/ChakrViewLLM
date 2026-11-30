@@ -1,7 +1,7 @@
 # CHAKRVIEW CURRENT STATE
 
-**Current Phase:** Mission NR-068 Completed (Audit-System Validation, SFT V5 Deep Validation & Training Authorization Evidence)  
-**Status:** SINGLE-TURN SFT V5 RECOMMENDED FOR SEPARATE AUTHORIZATION; MULTI-TURN & 35M PRETRAINING NOT READY  
+**Current Phase:** Mission NR-069 Completed (SFT V5 Production-Path Verification & Controlled Experiment Readiness)  
+**Status:** READY FOR SEPARATE USER AUTHORIZATION OF A CONTROLLED SFT EXPERIMENT (PRODUCTION TRAINING SEALED)  
 **Hugging Face Repository:** `AbhimanyuVaishnav/chakrview-conversational-alpha` (Commit `12d12f9cfad06373cc6b903156080367375826d3`, **PRIVATE**)  
 **Active Release Candidate Checkpoint (Frozen):** `release/v1.0.0-rc1/chakr_1_0_rc1_best.pt` (SHA-256 `cf585ebf9aa70f630516eec9c45e85f127e29ed91d6b6ae6a26d44fd20fcce4e`)  
 **Conversational Alpha Checkpoint (`v0.10.0-alpha.1`):** `experiments/cv24h_release/chakr_38m_conversational_sft.pt` (SHA-256 `e4beba3ae20f66eccc2cd06a45582087a059eb9117ed15b8ed9ab8e5500ff106`)  

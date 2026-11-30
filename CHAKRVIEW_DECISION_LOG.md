@@ -71,3 +71,8 @@
 - **Date:** 2026-11-30
 - **Context:** NR-068 replaced toy fixture tests with real integration tests against `audit_pipeline.py`, repaired V8 Wikipedia `pageid`/`revid`/`canonicalurl` provenance via API, and deep-validated SFT V5 (7,297 records, 0 role/empty errors).
 - **Decision:** Recommend **Single-turn SFT V5 experiment** for separate user authorization; keep Multi-turn SFT, Verified-license pretraining, and 35M pretraining **NOT READY**. Production training remains sealed.
+
+### Decision 015: NR-069 SFT V5 Production-Path Verification
+- **Date:** 2026-11-30
+- **Context:** NR-069 traced the SFT execution path, verified `BOS=0`/`EOS=1`/`PAD=2`, causal shift, corrupted-target detection, `tied_embeddings=True`, and ran a 10-step SFT V5 pilot (`6.0796 -> 4.0083` in `0.60s`).
+- **Decision:** Declare **READY FOR SEPARATE USER AUTHORIZATION OF A CONTROLLED SFT EXPERIMENT**. Production training remains sealed.
