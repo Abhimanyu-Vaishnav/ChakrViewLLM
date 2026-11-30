@@ -56,3 +56,8 @@
 - **Date:** 2026-11-30
 - **Context:** NR-065 independently verified Corpus V7.1 (12,987 docs, 5,014,371 exact BPE tokens, 0 cross-split overlap), classified 12,972 inherited docs as `LICENSE_REQUIRES_REVIEW`, built SFT V4 candidate (7,297 clean single-turn dialogues, 0 genuine multi-turn), and passed the two-process fresh-restart resume test (`max_loss_diff=0.00e+00`).
 - **Decision:** Maintain **CONDITIONALLY READY** status. Production training remains sealed pending explicit user authorization.
+
+### Decision 012: NR-066 License Forensics, Corpus V8 & SFT V5 Candidate
+- **Date:** 2026-11-30
+- **Context:** NR-066 separated `VERIFIED_LICENSE` (196,241 tokens in V7.1 + Corpus V8 CC BY-SA 4.0 batch) from `LICENSE_REQUIRES_REVIEW` (12,972 docs / 4,723,156 tokens), and built SFT V5 (`7,297` clean single-turn dialogues, `0` genuine multi-turn, `0` cross-split leakage).
+- **Decision:** Declare **PARTIALLY READY** — eligible for a separately authorized single-turn SFT V5 experiment on `ChakrGenesis38M`; production training remains sealed.
