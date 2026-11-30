@@ -111,3 +111,8 @@
 - **Date:** 2026-11-30
 - **Context:** NR-076 implemented structured `facts` with `active`/`superseded` states, multi-entity separation, and 3 distinct CLI modes (`[Neural]`, `[Memory+Neural]`, `[FactStore]`/`[Neural Fallback]`), achieving 20/20 ambiguous/programming rejection and 25/40 hybrid recall.
 - **Decision:** Select **Decision B: Runtime architecture improved, but important reliability gaps remain.** Stage NR-077 pure-neural entity-copying SFT proposal without launching training.
+
+### Decision 023: NR-076.1 Evaluation Integrity & Memory Reliability
+- **Date:** 2026-11-30
+- **Context:** NR-076.1 added `extract_facts=False` query isolation, strict prompt-budget enforcement, multi-cycle summary preservation, and Hindi/Hinglish corrections, achieving 110/120 Hybrid, 0/120 Neural, and 0/120 query-induced mutations.
+- **Decision:** Select **Decision A: Evaluation and runtime reliability gates pass.** Propose NR-077 for separate training authorization; no training launched.
