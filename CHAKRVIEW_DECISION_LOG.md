@@ -86,3 +86,8 @@
 - **Date:** 2026-11-30
 - **Context:** NR-071 trained `ChakrGenesis38M` for 600 steps on 7,303 dialogues (`val_loss: 5.0507 -> 0.5550`), packaged standalone `chat_cli.py` + `conversation_manager.py`, and improved 14-track pure-neural accuracy from 9.52% to 14.29%.
 - **Decision:** Classify as **Outcome B: LIMITED EXPERIMENTAL ALPHA READY** with honest limitations; preserve private HF repository visibility.
+
+### Decision 018: NR-072 Conversational Alpha v0.2.0 Multi-Turn Release
+- **Date:** 2026-11-30
+- **Context:** NR-072 built 180 genuine multi-turn dialogues, fixed `ConversationManager` summary injection, trained for 800 steps (`L=384`, `val_loss: 1.067 -> 0.5563`), and achieved 19.05% pure neural (8/42) and 100.0% held-out multi-turn retention (18/18).
+- **Decision:** Classify as **Outcome B: LIMITED EXPERIMENTAL ALPHA READY**; preserve private HF repository visibility.
