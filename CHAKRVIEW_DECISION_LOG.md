@@ -76,3 +76,8 @@
 - **Date:** 2026-11-30
 - **Context:** NR-069 traced the SFT execution path, verified `BOS=0`/`EOS=1`/`PAD=2`, causal shift, corrupted-target detection, `tied_embeddings=True`, and ran a 10-step SFT V5 pilot (`6.0796 -> 4.0083` in `0.60s`).
 - **Decision:** Declare **READY FOR SEPARATE USER AUTHORIZATION OF A CONTROLLED SFT EXPERIMENT**. Production training remains sealed.
+
+### Decision 016: NR-070 Production SFT Engine Alignment to ChakrGenesis38M
+- **Date:** 2026-11-30
+- **Context:** NR-070 resolved the `ChakrMicro` vs `ChakrGenesis38M` mismatch in `chakrview/training/sft_engine.py` by defaulting `SFTConfig.model_arch = "ChakrGenesis38M"`, verified strict 38M checkpoint loading, and passed a 10-step SFT V5 pilot (`train 6.0796->4.0083`, `val 5.0867->3.9454`).
+- **Decision:** Production SFT engine is aligned and verified; production training remains sealed pending separate user authorization.
