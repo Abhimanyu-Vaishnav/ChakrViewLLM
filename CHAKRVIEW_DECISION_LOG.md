@@ -91,3 +91,8 @@
 - **Date:** 2026-11-30
 - **Context:** NR-072 built 180 genuine multi-turn dialogues, fixed `ConversationManager` summary injection, trained for 800 steps (`L=384`, `val_loss: 1.067 -> 0.5563`), and achieved 19.05% pure neural (8/42) and 100.0% held-out multi-turn retention (18/18).
 - **Decision:** Classify as **Outcome B: LIMITED EXPERIMENTAL ALPHA READY**; preserve private HF repository visibility.
+
+### Decision 019: NR-073 Alpha v0.2.1 Release Hardening
+- **Date:** 2026-11-30
+- **Context:** NR-073 aligned `chat_cli.py` to `chakr_38m_nr072_v020.pt` (v0.2.1), protected summary token budgets in `conversation_manager.py`, and ran E2E validation (5/5 runtime/memory PASS; 0/4 novel-entity recall).
+- **Decision:** Classify as **Outcome B: Local experimental alpha verified, public distribution blocked** (`gh` CLI unavailable; 143 MB weights kept local).

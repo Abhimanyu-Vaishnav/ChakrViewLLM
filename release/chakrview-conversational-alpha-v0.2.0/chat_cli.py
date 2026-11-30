@@ -1,4 +1,4 @@
-"""NR-071 Phase E: ChakrView Conversational Alpha CLI."""
+"""NR-073 Part A & C: ChakrView Conversational Alpha v0.2.1 CLI."""
 import argparse
 import sys
 from pathlib import Path
@@ -37,20 +37,20 @@ def generate_reply(model, tokenizer, prompt_ids, max_new_tokens=96, temperature=
 
 
 def main():
-    parser = argparse.ArgumentParser(description="ChakrView Conversational Alpha CLI")
+    parser = argparse.ArgumentParser(description="ChakrView Conversational Alpha v0.2.1 CLI")
     parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     parser.add_argument("--temperature", type=float, default=0.0)
     args = parser.parse_args()
 
     tokenizer, _ = load_tokenizer_artifacts(str(PKG_DIR / "vocab_4096"))
     model = ChakrGenesis38M(Genesis38MConfig(max_seq_len=512)).to(args.device)
-    ckpt = torch.load(PKG_DIR / "chakr_38m_nr071_alpha.pt", map_location=args.device, weights_only=False)
+    ckpt = torch.load(PKG_DIR / "chakr_38m_nr072_v020.pt", map_location=args.device, weights_only=False)
     model.load_state_dict(ckpt.get("model_state_dict", ckpt), strict=True)
     model.eval()
 
     mgr = ConversationManager(tokenizer)
-    print(f"ChakrView Conversational Alpha v0.1.0 ({args.device}) | ID: {mgr.conversation_id}")
-    print("Commands: /reset, /context, /export <file>, /quit")
+    print(f"ChakrView Conversational Alpha v0.2.1 ({args.device}) | ID: {mgr.conversation_id}")
+    print("Commands: /import <file>, /export <file>, /context, /memory, /reset, /quit")
     while True:
         try:
             user_in = input("\nYou: ").strip()
@@ -67,10 +67,18 @@ def main():
         if user_in == "/context":
             print("[Context]", mgr.context_usage())
             continue
+        if user_in == "/memory":
+            print("[Memory Summary]", mgr.archived_summary or "(none)")
+            continue
         if user_in.startswith("/export "):
             out_p = user_in.split(" ", 1)[1].strip()
             mgr.export_json(out_p)
             print(f"[Exported] {out_p}")
+            continue
+        if user_in.startswith("/import "):
+            in_p = user_in.split(" ", 1)[1].strip()
+            mgr.import_json(in_p)
+            print(f"[Imported] {in_p} (ID: {mgr.conversation_id}, turns: {len(mgr.turns)})")
             continue
 
         mgr.add_turn("user", user_in)

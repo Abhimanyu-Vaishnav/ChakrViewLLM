@@ -1,4 +1,4 @@
-"""NR-072 Phase 4: Real ConversationManager with Summary Injection & Import/Export."""
+"""NR-073 Part B: Deterministic ConversationManager with Protected Summary Budget."""
 import json
 import uuid
 from pathlib import Path
@@ -50,8 +50,13 @@ class ConversationManager:
             facts = [t["content"][:80] for t in dropped if t["role"] == "user"]
             summary_piece = " | ".join(facts[-2:]) if facts else f"{len(dropped)} turn(s)"
             self.archived_summary = f"[Context Summary: {summary_piece}]"
-        txt = self._format_turns(kept, self.archived_summary)
-        return ([0] + self.tokenizer.encode(txt))[-budget:]
+
+        # Protect summary tokens first so summary is NEVER silently sliced away
+        summary_ids = self.tokenizer.encode(f"System: {self.archived_summary}\n") if self.archived_summary else []
+        recent_budget = max(16, budget - 1 - len(summary_ids))
+        recent_txt = self._format_turns(kept, "")
+        recent_ids = self.tokenizer.encode(recent_txt)[-recent_budget:]
+        return [0] + summary_ids + recent_ids
 
     def _format_turns(self, turns: List[Dict[str, str]], summary: str = "") -> str:
         parts = []
