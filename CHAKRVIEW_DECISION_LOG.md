@@ -116,3 +116,8 @@
 - **Date:** 2026-11-30
 - **Context:** NR-076.1 added `extract_facts=False` query isolation, strict prompt-budget enforcement, multi-cycle summary preservation, and Hindi/Hinglish corrections, achieving 110/120 Hybrid, 0/120 Neural, and 0/120 query-induced mutations.
 - **Decision:** Select **Decision A: Evaluation and runtime reliability gates pass.** Propose NR-077 for separate training authorization; no training launched.
+
+### Decision 024: NR-076.2 Benchmark V2 (150 Cases) & CLI Integration
+- **Date:** 2026-11-30
+- **Context:** NR-076.2 ran 150-case Benchmark V2 (Hybrid 135/150, Neural 0/150, Mutations 0/150), 30-turn multi-cycle summary & budget test (PASS), and real subprocess CLI smoke test (PASS).
+- **Decision:** Select **Decision A.** NR-077 remains sealed pending separate user authorization.
