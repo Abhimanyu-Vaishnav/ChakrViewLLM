@@ -26,3 +26,8 @@
 - **Date:** 2026-11-30
 - **Context:** Mission NR-059 audited the conversational failure modes across 120 benchmark prompts, decoding parameter sweeps, and gradient backpropagation.
 - **Decision:** Formally record that the primary root cause of conversational deficits is severe data scale deficiency (4.17M pretrain tokens, 63.3k SFT tokens vs. ~750M Chinchilla target), coupled with single-turn training formatting and token ID 2 delimiter overload. Future training iterations must not proceed until pretraining volume reaches $\ge 25$M–$50$M tokens and SFT datasets include true multi-turn sequences.
+
+### Decision 006: Authorization Gate Architecture for Scaled Training Progression
+- **Date:** 2026-11-30
+- **Context:** Following the completion of Mission NR-060, full foundational blueprints for Corpus V7, Multi-Turn SFT, Cognitive Tracks, Low-Resource Offloading, and Security were established.
+- **Decision:** Establish a permanent authorization gate: No pretraining or fine-tuning run exceeding 100 diagnostic steps may be launched autonomously without explicit, turn-by-turn user authorization and verified resource budgeting. Canonical checkpoints, private packages, and tokenizer files remain strictly read-only and immutable.
