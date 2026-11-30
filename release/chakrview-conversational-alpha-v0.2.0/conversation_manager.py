@@ -68,12 +68,11 @@ class ConversationManager:
             (ent_proj, "project", "project_name", "hi", r"(?:प्रोजेक्ट\s+का\s+नाम)\s+([A-Za-z0-9\-\u0900-\u097F]+)"),
             ("user", "person", "location", "en", r"(?:live\s+in|moved\s+to)\s+([A-Za-z0-9\-\u0900-\u097F]+)"),
             ("user", "person", "location", "hi", r"(?:मैं|Main)\s+([A-Za-z0-9\-\u0900-\u097F]+)\s+(?:में\s+रहता\s+हूँ|mein\s+rehta\s+hoon)"),
-            ("user", "person", "name", "en", r"(?:my\s+name\s+is|correct\s+name\s+is|mera\s+naam)\s+([A-Za-z0-9\-\u0900-\u097F]+)"),
-            ("user", "person", "name", "hi", r"(?:मेरा\s+नाम|सही\s+नाम)\s+([A-Za-z0-9\-\u0900-\u097F]+)"),
+            ("user", "person", "name", "en", r"(?:my\s+name\s+is|correct\s+name\s+is|mera\s+naam|sahi\s+naam)\s+([A-Za-z0-9\-\u0900-\u097F]+)"),
+            ("user", "person", "name", "hi", r"(?:मेरा\s+नाम\s+\S+\s+नहीं[,\s]+|मेरा\s+नाम|सही\s+नाम)\s*([A-Za-z0-9\-\u0900-\u097F]+)"),
         ]
         for ent_id, ent_type, attr, lang, pat in patterns:
-            m = re.search(pat, text, re.IGNORECASE)
-            if m:
+            for m in re.finditer(pat, text, re.IGNORECASE):
                 self._add_or_supersede(ent_id, ent_type, attr, m.group(1), lang, turn_idx, is_corr, text)
 
     def query_fact_store(self, query: str) -> Optional[str]:

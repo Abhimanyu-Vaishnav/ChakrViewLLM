@@ -121,3 +121,8 @@
 - **Date:** 2026-11-30
 - **Context:** NR-076.2 ran 150-case Benchmark V2 (Hybrid 135/150, Neural 0/150, Mutations 0/150), 30-turn multi-cycle summary & budget test (PASS), and real subprocess CLI smoke test (PASS).
 - **Decision:** Select **Decision A.** NR-077 remains sealed pending separate user authorization.
+
+### Decision 025: NR-076.3 Hindi Correction Repair & Strict Semantic Verification
+- **Date:** 2026-11-30
+- **Context:** NR-076.3 fixed Hindi correction extraction (`re.finditer` + `"X नहीं, Y"`), achieving 150/150 Hybrid (15/15 Hindi corrections), 0/150 Neural, 0 fallback leaks, 0 mutations, 5/5 30-turn semantic retention, and CLI E2E PASS.
+- **Decision:** Select **Decision A.** NR-077 pure-neural entity-copying SFT is ready for separate user authorization; no training launched.
