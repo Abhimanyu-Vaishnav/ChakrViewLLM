@@ -106,3 +106,8 @@
 - **Date:** 2026-11-30
 - **Context:** NR-075 integrated `--mode {neural,memory,hybrid}` into `chat_cli.py`, added Hindi/Hinglish extraction to `conversation_manager.py`, and passed 30/30 adversarial tests + 90/120 benchmark cases.
 - **Decision:** Select **Decision A: Hybrid CLI integration validated; pure neural copying still weak.** Keep `[FactStore]` and `[Neural]` outputs explicitly labeled.
+
+### Decision 022: NR-076 Structured FactStore & 3-Mode Separation
+- **Date:** 2026-11-30
+- **Context:** NR-076 implemented structured `facts` with `active`/`superseded` states, multi-entity separation, and 3 distinct CLI modes (`[Neural]`, `[Memory+Neural]`, `[FactStore]`/`[Neural Fallback]`), achieving 20/20 ambiguous/programming rejection and 25/40 hybrid recall.
+- **Decision:** Select **Decision B: Runtime architecture improved, but important reliability gaps remain.** Stage NR-077 pure-neural entity-copying SFT proposal without launching training.

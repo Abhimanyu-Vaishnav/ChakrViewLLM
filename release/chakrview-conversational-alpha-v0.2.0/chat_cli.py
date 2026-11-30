@@ -1,4 +1,4 @@
-"""NR-075 Phase 2: ChakrView Conversational Alpha v0.2.1 CLI with Selectable Modes."""
+"""NR-076 Phase 1: ChakrView Conversational Alpha v0.2.1 CLI (3 Distinct Modes)."""
 import argparse
 import sys
 from pathlib import Path
@@ -34,6 +34,24 @@ def generate_reply(model, tokenizer, prompt_ids, max_new_tokens=96, temperature=
             gen.append(nxt)
             x = torch.cat([x, torch.tensor([[nxt]], device=device)], dim=1)
     return tokenizer.decode(gen).strip()
+
+
+def answer_with_mode(mode: str, mgr: ConversationManager, model, tokenizer, user_in: str, temperature: float, device: str):
+    if mode == "neural":
+        ids = mgr.build_prompt_ids(include_summary=False)
+        reply = generate_reply(model, tokenizer, ids, temperature=temperature, device=device)
+        return "[Neural]", reply
+    if mode == "memory":
+        ids = mgr.build_prompt_ids(include_summary=True)
+        reply = generate_reply(model, tokenizer, ids, temperature=temperature, device=device)
+        return "[Memory+Neural]", reply
+    # Hybrid mode
+    fact_ans = mgr.query_fact_store(user_in)
+    if fact_ans is not None:
+        return "[FactStore]", fact_ans
+    ids = mgr.build_prompt_ids(include_summary=True)
+    reply = generate_reply(model, tokenizer, ids, temperature=temperature, device=device)
+    return "[Neural Fallback]", reply
 
 
 def main():
@@ -77,8 +95,7 @@ def main():
             continue
         if user_in == "/memory":
             print("[Memory Summary]", mgr.archived_summary or "(none)")
-            print("[Fact Store]", mgr.fact_store)
-            print("[Corrections]", mgr.correction_history)
+            print("[Structured Facts]", mgr.facts)
             continue
         if user_in.startswith("/export "):
             out_p = user_in.split(" ", 1)[1].strip()
@@ -92,16 +109,9 @@ def main():
             continue
 
         mgr.add_turn("user", user_in)
-        if mode == "hybrid":
-            fact_ans = mgr.query_fact_store(user_in)
-            if fact_ans is not None:
-                mgr.add_turn("assistant", fact_ans)
-                print(f"ChakrView [FactStore]: {fact_ans}")
-                continue
-        ids = mgr.build_prompt_ids()
-        reply = generate_reply(model, tokenizer, ids, temperature=args.temperature, device=args.device)
+        label, reply = answer_with_mode(mode, mgr, model, tokenizer, user_in, args.temperature, args.device)
         mgr.add_turn("assistant", reply)
-        print(f"ChakrView [Neural]: {reply}")
+        print(f"ChakrView {label}: {reply}")
 
 
 if __name__ == "__main__":
