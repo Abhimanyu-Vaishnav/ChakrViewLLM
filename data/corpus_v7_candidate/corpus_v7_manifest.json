@@ -1,0 +1,46 @@
+{
+  "mission": "NR-061",
+  "dataset_name": "Corpus V7 Candidate",
+  "creation_date": "2026-11-30",
+  "total_documents": 12972,
+  "total_usable_tokens": 4723156,
+  "splits": {
+    "train": {
+      "documents": 11676,
+      "tokens": 4306840
+    },
+    "val": {
+      "documents": 648,
+      "tokens": 211758
+    },
+    "test": {
+      "documents": 648,
+      "tokens": 204558
+    }
+  },
+  "domain_distribution": {
+    "wiki_en_stem_humanities": 1446636,
+    "corpus_v4_curated": 547488,
+    "wiki_hi_devanagari": 568894,
+    "code_python_stdlib": 1510114,
+    "local_hinglish": 50146,
+    "local_numbers": 13802,
+    "local_english": 124964,
+    "local_code": 96521,
+    "local_hindi": 91459,
+    "local_sanskrit": 22596,
+    "local_mathematics": 68469,
+    "local_reasoning": 30996,
+    "local_mixed": 1146,
+    "coding_python": 11117,
+    "instruction_reasoning": 138808
+  },
+  "firewall_quarantined_documents": 76,
+  "pipeline_duration_sec": 472.25,
+  "target_gap_analysis": {
+    "target_tokens": 35000000,
+    "achieved_clean_tokens": 4723156,
+    "pct_of_target": 13.49,
+    "explanation": "Ingested all verified clean, uncontaminated local pretraining, instructional, and Python archives. No low-quality synthetic text was manufactured."
+  }
+}

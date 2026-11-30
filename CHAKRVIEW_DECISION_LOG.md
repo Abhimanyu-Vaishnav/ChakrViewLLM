@@ -31,3 +31,8 @@
 - **Date:** 2026-11-30
 - **Context:** Following the completion of Mission NR-060, full foundational blueprints for Corpus V7, Multi-Turn SFT, Cognitive Tracks, Low-Resource Offloading, and Security were established.
 - **Decision:** Establish a permanent authorization gate: No pretraining or fine-tuning run exceeding 100 diagnostic steps may be launched autonomously without explicit, turn-by-turn user authorization and verified resource budgeting. Canonical checkpoints, private packages, and tokenizer files remain strictly read-only and immutable.
+
+### Decision 007: Implementation of Token Contract V2 and Neuro-Symbolic Security Sandboxing
+- **Date:** 2026-11-30
+- **Context:** Mission NR-061 implemented and empirically validated the V2 clean token contract, 10,000 multi-turn dialogue trees, and AST calculator execution sandboxing.
+- **Decision:** Mandate Token Contract V2 (`EOS: 1` supervised completion, `PAD: 2` masked with `-100`) for all future SFT and pretraining pipelines while preserving `LegacyInferenceAdapterV1` for the frozen `v0.10.0-alpha.1` checkpoint. Require strict regex allowlisting (`^[0-9+\-*/().\s^%]+$`) and AST verification on all neural calculator triggers before evaluation.
