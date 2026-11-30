@@ -126,3 +126,8 @@
 - **Date:** 2026-11-30
 - **Context:** NR-076.3 fixed Hindi correction extraction (`re.finditer` + `"X नहीं, Y"`), achieving 150/150 Hybrid (15/15 Hindi corrections), 0/150 Neural, 0 fallback leaks, 0 mutations, 5/5 30-turn semantic retention, and CLI E2E PASS.
 - **Decision:** Select **Decision A.** NR-077 pure-neural entity-copying SFT is ready for separate user authorization; no training launched.
+
+### Decision 026: NR-076.4 Independent Evaluation Closure & Genuine Neural Memory Audit
+- **Date:** 2026-11-30
+- **Context:** NR-076.4 evaluated all 150 cases independently across all 3 modes (Hybrid 150/150, Neural 0/150, Memory 0/150, Leaks 0, Mutations 0), ran genuine 30-turn 3-mode probes (Hybrid 6/6, Neural 2/6, Memory 2/6), and verified all 3 CLI modes via subprocess.
+- **Decision:** **PASS.** Classify NR-077 as **READY FOR SEPARATE USER AUTHORIZATION**; no training launched.
