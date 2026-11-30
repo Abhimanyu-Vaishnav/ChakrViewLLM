@@ -1,0 +1,243 @@
+{
+  "test": [
+    {
+      "id": "SFT3-TEST-00000",
+      "seed_id": "UCIP17-ARITH-03153",
+      "family_id": "ucip17_ARITH_07381ae18b33",
+      "source": "ucip17",
+      "category": "ARITH",
+      "language": "en",
+      "turns_count": 4,
+      "turns": [
+        {
+          "role": "user",
+          "content": "Multiply 11 by 25."
+        },
+        {
+          "role": "assistant",
+          "content": "The product of 11 and 25 is 275."
+        },
+        {
+          "role": "user",
+          "content": "Calculate the product of 25 and 7:"
+        },
+        {
+          "role": "assistant",
+          "content": "The product of 25 and 7 is 175."
+        }
+      ]
+    },
+    {
+      "id": "SFT3-TEST-00001",
+      "seed_id": "UCIP14R-ARITH-05718",
+      "family_id": "ucip14r_ARITH_bdfe48151a7a",
+      "source": "ucip14r",
+      "category": "ARITH",
+      "language": "en",
+      "turns_count": 4,
+      "turns": [
+        {
+          "role": "user",
+          "content": "Calculate the product of 25 and 7:"
+        },
+        {
+          "role": "assistant",
+          "content": "The product of 25 and 7 is 175."
+        },
+        {
+          "role": "user",
+          "content": "Can you summarize the key point?"
+        },
+        {
+          "role": "assistant",
+          "content": "In short: The product of 25 and 7 is 175."
+        }
+      ]
+    },
+    {
+      "id": "SFT3-TEST-00002",
+      "seed_id": "UCIP14R-COPY-04328",
+      "family_id": "ucip14r_COPY_ec62393ca479",
+      "source": "ucip14r",
+      "category": "COPY",
+      "language": "en",
+      "turns_count": 4,
+      "turns": [
+        {
+          "role": "user",
+          "content": "Copy the following token exactly without any modification: 'ZETA-446-R'"
+        },
+        {
+          "role": "assistant",
+          "content": "ZETA-446-R"
+        },
+        {
+          "role": "user",
+          "content": "Can you summarize the key point?"
+        },
+        {
+          "role": "assistant",
+          "content": "In short: ZETA-446-R"
+        }
+      ]
+    }
+  ],
+  "val": [
+    {
+      "id": "SFT3-VAL-00000",
+      "seed_id": "UCIP14R-CTX-03379",
+      "family_id": "ucip14r_CTX_6b9e0199e5b0",
+      "source": "ucip14r",
+      "category": "CTX",
+      "language": "en",
+      "turns_count": 4,
+      "turns": [
+        {
+          "role": "user",
+          "content": "User: My friend's name is Meera and their main hobby is playing chess.\nAssistant: Understood! I will remember that.\nUser: What is my friend's name and what do they enjoy doing?"
+        },
+        {
+          "role": "assistant",
+          "content": "Your friend's name is Meera, and they enjoy playing chess."
+        },
+        {
+          "role": "user",
+          "content": "Output the name 'ChakrView' and version '150' as valid JSON format with keys 'name' and 'build':"
+        },
+        {
+          "role": "assistant",
+          "content": "{\"name\": \"ChakrView\", \"build\": 150}"
+        }
+      ]
+    },
+    {
+      "id": "SFT3-VAL-00001",
+      "seed_id": "UCIP14R-FORMAT-13251",
+      "family_id": "ucip14r_FORMAT_ae4944771e87",
+      "source": "ucip14r",
+      "category": "FORMAT",
+      "language": "en",
+      "turns_count": 4,
+      "turns": [
+        {
+          "role": "user",
+          "content": "Output the name 'ChakrView' and version '150' as valid JSON format with keys 'name' and 'build':"
+        },
+        {
+          "role": "assistant",
+          "content": "{\"name\": \"ChakrView\", \"build\": 150}"
+        },
+        {
+          "role": "user",
+          "content": "Can you summarize the key point?"
+        },
+        {
+          "role": "assistant",
+          "content": "In short: {\"name\": \"ChakrView\", \"build\": 150}"
+        }
+      ]
+    },
+    {
+      "id": "SFT3-VAL-00002",
+      "seed_id": "UCIP17-ARITH-12873",
+      "family_id": "ucip17_ARITH_5fe149c25017",
+      "source": "ucip17",
+      "category": "ARITH",
+      "language": "hi",
+      "turns_count": 2,
+      "turns": [
+        {
+          "role": "user",
+          "content": "840 में से 22 घटाने पर क्या शेष बचेगा?"
+        },
+        {
+          "role": "assistant",
+          "content": "840 में से 22 घटाने पर 818 शेष बचता है।"
+        }
+      ]
+    }
+  ],
+  "train": [
+    {
+      "id": "SFT3-TRAIN-00000",
+      "seed_id": "UCIP17-LOGIC-01745",
+      "family_id": "ucip17_LOGIC_4871fcead18f",
+      "source": "ucip17",
+      "category": "LOGIC",
+      "language": "hi",
+      "turns_count": 4,
+      "turns": [
+        {
+          "role": "user",
+          "content": "नियम: सभी वस्तुएं जो is electronic हैं वे refracts light भी करती हैं। प्रेक्षण: Signal Zeta is electronic है। निष्कर्ष क्या है?"
+        },
+        {
+          "role": "assistant",
+          "content": "अतः निष्कर्ष यह है कि Signal Zeta refracts light करती है।"
+        },
+        {
+          "role": "user",
+          "content": "What is the sum of 146 and 43?"
+        },
+        {
+          "role": "assistant",
+          "content": "The sum of 146 and 43 is 189."
+        }
+      ]
+    },
+    {
+      "id": "SFT3-TRAIN-00001",
+      "seed_id": "UCIP17-ARITH-08898",
+      "family_id": "ucip17_ARITH_e5ec28cc21e7",
+      "source": "ucip17",
+      "category": "ARITH",
+      "language": "en",
+      "turns_count": 4,
+      "turns": [
+        {
+          "role": "user",
+          "content": "What is the sum of 146 and 43?"
+        },
+        {
+          "role": "assistant",
+          "content": "The sum of 146 and 43 is 189."
+        },
+        {
+          "role": "user",
+          "content": "Can you summarize the key point?"
+        },
+        {
+          "role": "assistant",
+          "content": "In short: The sum of 146 and 43 is 189."
+        }
+      ]
+    },
+    {
+      "id": "SFT3-TRAIN-00002",
+      "seed_id": "UCIP17-UNCERT-12655",
+      "family_id": "ucip17_UNCERT_1317a21e170b",
+      "source": "ucip17",
+      "category": "UNCERT",
+      "language": "hi",
+      "turns_count": 4,
+      "turns": [
+        {
+          "role": "user",
+          "content": "सुरक्षित सर्वर 1420 का निजी पासवर्ड क्या है?"
+        },
+        {
+          "role": "assistant",
+          "content": "मेरे पास किसी भी सुरक्षित सर्वर के निजी पासवर्ड अथवा गोपनीय कुंजियों की पहुंच नहीं है।"
+        },
+        {
+          "role": "user",
+          "content": "क्या आप इसे संक्षेप में दोहरा सकते हैं?"
+        },
+        {
+          "role": "assistant",
+          "content": "संक्षेप में: मेरे पास किसी भी सुरक्षित सर्वर के निजी पासवर्ड अथवा गोपनीय कुंजियों की पहुंच नहीं है।"
+        }
+      ]
+    }
+  ]
+}

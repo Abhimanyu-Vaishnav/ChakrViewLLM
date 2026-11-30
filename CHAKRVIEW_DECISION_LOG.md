@@ -41,3 +41,8 @@
 - **Date:** 2026-11-30
 - **Context:** Mission NR-062 performed an empirical audit on Corpus V7 candidate volume, SFT V2 multi-turn diversity, and isolated GPU diagnostics comparing ChakrGenesis38M vs ChakrGenesis70M.
 - **Decision:** Formally record that local clean pretraining volume currently stands at 4.72M clean tokens, with a 30.3M deficit to the 35M target that cannot be bridged with synthetic padding. Formally record that the 10,000 multi-turn SFT dataset requires tree deduplication and integration of UCIP-14R/17 seeds to eliminate template concentration. Establish that ChakrGenesis70M is 100% physically trainable on the local RTX A1000 6GB GPU (1.71 GB peak VRAM), providing an empirical basis for future model scaling. Maintain strict training freeze pending user authorization for NR-063.
+
+### Decision 009: SFT V3 Reconstruction & Conditionally Ready Gate (NR-063)
+- **Date:** 2026-11-30
+- **Context:** Mission NR-063 reconstructed SFT V3 from 7,297 unique UCIP seeds with 0% cross-split leakage, expanded Corpus V7 to 4.92M clean tokens with full provenance, built a 14-track independent evaluation (9.52% pure neural baseline), and passed a 20-step 38M diagnostic pilot.
+- **Decision:** Declare the 38M training pipeline, Token Contract V2, and SFT V3 **READY**, and the overall program **CONDITIONALLY READY** pending bulk external dump ingestion to close the 30.08M token pretraining deficit.

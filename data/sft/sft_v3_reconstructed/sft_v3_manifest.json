@@ -1,0 +1,63 @@
+{
+  "mission": "NR-063",
+  "dataset_name": "SFT V3 Reconstructed",
+  "total_unique_seeds": 7297,
+  "splits": {
+    "test": {
+      "dialogues": 364,
+      "unique_families": 364,
+      "total_turns": 1280,
+      "avg_turns": 3.52,
+      "total_tokens": 40620,
+      "active_supervised_tokens": 15625,
+      "active_token_ratio_pct": 38.47,
+      "eos_supervised_dialogues": 364,
+      "languages": {
+        "en": 226,
+        "hi": 111,
+        "hinglish": 18,
+        "sa": 9
+      }
+    },
+    "val": {
+      "dialogues": 364,
+      "unique_families": 364,
+      "total_turns": 1324,
+      "avg_turns": 3.64,
+      "total_tokens": 41188,
+      "active_supervised_tokens": 16484,
+      "active_token_ratio_pct": 40.02,
+      "eos_supervised_dialogues": 364,
+      "languages": {
+        "en": 210,
+        "hi": 98,
+        "sa": 14,
+        "hinglish": 42
+      }
+    },
+    "train": {
+      "dialogues": 6569,
+      "unique_families": 6569,
+      "total_turns": 23202,
+      "avg_turns": 3.53,
+      "total_tokens": 727558,
+      "active_supervised_tokens": 284389,
+      "active_token_ratio_pct": 39.09,
+      "eos_supervised_dialogues": 6569,
+      "languages": {
+        "hi": 1960,
+        "en": 3805,
+        "hinglish": 563,
+        "sa": 241
+      }
+    }
+  },
+  "leakage_audit": {
+    "train_val_family_overlap": 0,
+    "train_test_family_overlap": 0,
+    "val_test_family_overlap": 0,
+    "train_val_exact_hash_overlap": 0,
+    "train_test_exact_hash_overlap": 0,
+    "train_val_root_prompt_overlap": 0
+  }
+}
