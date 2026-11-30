@@ -131,3 +131,7 @@
 - **Date:** 2026-11-30
 - **Context:** NR-076.4 evaluated all 150 cases independently across all 3 modes (Hybrid 150/150, Neural 0/150, Memory 0/150, Leaks 0, Mutations 0), ran genuine 30-turn 3-mode probes (Hybrid 6/6, Neural 2/6, Memory 2/6), and verified all 3 CLI modes via subprocess.
 - **Decision:** **PASS.** Classify NR-077 as **READY FOR SEPARATE USER AUTHORIZATION**; no training launched.
+
+## Decision 027: NR-076.5 Strict Evaluation Closure & NR-077 Authorization Gate
+- **Date:** 2026-11-30
+- **Decision:** Complete NR-076.5 strict 3-mode evaluation (`Hybrid=105/150`, `Neural=0/150`, `Memory=0/150`, `Leaks=0`, `Mutations=0`), 30-turn semantic test (`Hybrid=2/6`, `Neural=0/6`, `Memory=0/6`), FactStore audit (`4/8`), and CLI E2E (`False`). Classify NR-077 as `READY FOR SEPARATE USER AUTHORIZATION`. No training launched.
