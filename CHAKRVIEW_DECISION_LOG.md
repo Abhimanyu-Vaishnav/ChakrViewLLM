@@ -61,3 +61,8 @@
 - **Date:** 2026-11-30
 - **Context:** NR-066 separated `VERIFIED_LICENSE` (196,241 tokens in V7.1 + Corpus V8 CC BY-SA 4.0 batch) from `LICENSE_REQUIRES_REVIEW` (12,972 docs / 4,723,156 tokens), and built SFT V5 (`7,297` clean single-turn dialogues, `0` genuine multi-turn, `0` cross-split leakage).
 - **Decision:** Declare **PARTIALLY READY** — eligible for a separately authorized single-turn SFT V5 experiment on `ChakrGenesis38M`; production training remains sealed.
+
+### Decision 013: NR-067 Independent Forensic Audit & Separate Readiness Verdicts
+- **Date:** 2026-11-30
+- **Context:** NR-067 audited V7.1 (5,014,371 tokens), V8 (151,747 tokens, missing `revid`/`license_url`), SFT V5 (7,297 records, 0 role/empty errors, 0 pairwise leakage), and ran 7/7 invalid-fixture tests.
+- **Decision:** Issue separate verdicts: Single-turn SFT = **READY FOR SEPARATE AUTHORIZATION**; Verified-license pretraining, Genuine multi-turn SFT, and 35M pretraining = **NOT READY**. Production training remains sealed.
