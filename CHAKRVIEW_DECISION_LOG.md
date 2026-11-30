@@ -36,3 +36,8 @@
 - **Date:** 2026-11-30
 - **Context:** Mission NR-061 implemented and empirically validated the V2 clean token contract, 10,000 multi-turn dialogue trees, and AST calculator execution sandboxing.
 - **Decision:** Mandate Token Contract V2 (`EOS: 1` supervised completion, `PAD: 2` masked with `-100`) for all future SFT and pretraining pipelines while preserving `LegacyInferenceAdapterV1` for the frozen `v0.10.0-alpha.1` checkpoint. Require strict regex allowlisting (`^[0-9+\-*/().\s^%]+$`) and AST verification on all neural calculator triggers before evaluation.
+
+### Decision 008: Rigorous Data Quality Gate & 70M Architectural Feasibility
+- **Date:** 2026-11-30
+- **Context:** Mission NR-062 performed an empirical audit on Corpus V7 candidate volume, SFT V2 multi-turn diversity, and isolated GPU diagnostics comparing ChakrGenesis38M vs ChakrGenesis70M.
+- **Decision:** Formally record that local clean pretraining volume currently stands at 4.72M clean tokens, with a 30.3M deficit to the 35M target that cannot be bridged with synthetic padding. Formally record that the 10,000 multi-turn SFT dataset requires tree deduplication and integration of UCIP-14R/17 seeds to eliminate template concentration. Establish that ChakrGenesis70M is 100% physically trainable on the local RTX A1000 6GB GPU (1.71 GB peak VRAM), providing an empirical basis for future model scaling. Maintain strict training freeze pending user authorization for NR-063.

@@ -1,0 +1,18 @@
+{
+  "mission": "NR-062",
+  "dataset_audited": "data/sft/sft_v2_multiturn_10k",
+  "total_dialogues": 10000,
+  "train_dialogues": 9000,
+  "val_dialogues": 1000,
+  "unique_train_dialogue_trees": 181,
+  "unique_turn1_prompts": 61,
+  "train_val_leakage_pct": 100.0,
+  "findings": [
+    "High template repetition: 10,000 dialogues are generated from 181 distinct dialogue trees.",
+    "100% of validation dialogue trees exist in the training set (random split without tree grouping).",
+    "Supervision structure (response-only masking, EOS on assistant turns) is technically flawless.",
+    "Linguistic quality of individual utterances is natural across EN, HI, and Hinglish.",
+    "Context dependency is present within turns, but semantic diversity across dialogues is low."
+  ],
+  "recommendation": "Before full SFT, deduplicate by dialogue tree and inject 5,000+ unique multi-turn dialogues constructed from sovereign UCIP-14R and UCIP-17 seeds to achieve genuine conversational variety."
+}
