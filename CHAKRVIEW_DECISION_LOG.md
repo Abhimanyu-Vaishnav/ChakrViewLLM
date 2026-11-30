@@ -96,3 +96,8 @@
 - **Date:** 2026-11-30
 - **Context:** NR-073 aligned `chat_cli.py` to `chakr_38m_nr072_v020.pt` (v0.2.1), protected summary token budgets in `conversation_manager.py`, and ran E2E validation (5/5 runtime/memory PASS; 0/4 novel-entity recall).
 - **Decision:** Classify as **Outcome B: Local experimental alpha verified, public distribution blocked** (`gh` CLI unavailable; 143 MB weights kept local).
+
+### Decision 020: NR-074 Factual Retention & Hybrid Fact Store Separation
+- **Date:** 2026-11-30
+- **Context:** NR-074 evaluated 120 nonce-entity/correction cases: Pure Neural = 0/120 (0.0%), Runtime Memory = 0/120 (0.0%), Hybrid Deterministic Fact Store = 90/120 (75.0%).
+- **Decision:** Select **Decision B: Runtime memory works, but pure neural factual retention remains weak.** Keep deterministic fact store strictly separated from pure neural claims.
