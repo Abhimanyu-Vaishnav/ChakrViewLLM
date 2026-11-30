@@ -51,3 +51,8 @@
 - **Date:** 2026-11-30
 - **Context:** NR-064 audited NR-063, confirmed tied embeddings (`embedding.weight` == `lm_head.weight`), fixed causal next-token shift and independent validation in the 50-step pilot (`val_loss` 5.3023 -> 3.3992), rebuilt SFT V3.1 without fake multi-turn concatenation, and repaired Corpus V7.1 to exact BPE token counts.
 - **Decision:** Maintain **CONDITIONALLY READY** status. SFT V3.1 and the 38M causal training pipeline are verified; production training remains sealed pending explicit user authorization.
+
+### Decision 011: NR-065 Provenance Recovery, SFT V4 & Fresh-Process Resume Verification
+- **Date:** 2026-11-30
+- **Context:** NR-065 independently verified Corpus V7.1 (12,987 docs, 5,014,371 exact BPE tokens, 0 cross-split overlap), classified 12,972 inherited docs as `LICENSE_REQUIRES_REVIEW`, built SFT V4 candidate (7,297 clean single-turn dialogues, 0 genuine multi-turn), and passed the two-process fresh-restart resume test (`max_loss_diff=0.00e+00`).
+- **Decision:** Maintain **CONDITIONALLY READY** status. Production training remains sealed pending explicit user authorization.

@@ -1,7 +1,7 @@
 # CHAKRVIEW CURRENT STATE
 
-**Current Phase:** Mission NR-064 Completed (Training Pipeline Integrity, SFT V3.1 & Corpus V7.1 Repair)  
-**Status:** CONDITIONALLY READY — GATES A-D, F-I PASS; GATE E (CORPUS) PARTIAL (~4.92M / 35M)  
+**Current Phase:** Mission NR-065 Completed (Corpus Provenance Recovery, SFT V4 Candidate & Fresh-Process Resume Audit)  
+**Status:** CONDITIONALLY READY — GATES A-D, F, H-M PASS; GATES E (PROVENANCE) & G (MULTI-TURN SFT) PARTIAL  
 **Hugging Face Repository:** `AbhimanyuVaishnav/chakrview-conversational-alpha` (Commit `12d12f9cfad06373cc6b903156080367375826d3`, **PRIVATE**)  
 **Active Release Candidate Checkpoint (Frozen):** `release/v1.0.0-rc1/chakr_1_0_rc1_best.pt` (SHA-256 `cf585ebf9aa70f630516eec9c45e85f127e29ed91d6b6ae6a26d44fd20fcce4e`)  
 **Conversational Alpha Checkpoint (`v0.10.0-alpha.1`):** `experiments/cv24h_release/chakr_38m_conversational_sft.pt` (SHA-256 `e4beba3ae20f66eccc2cd06a45582087a059eb9117ed15b8ed9ab8e5500ff106`)  
