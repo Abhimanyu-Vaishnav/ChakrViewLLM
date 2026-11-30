@@ -46,3 +46,8 @@
 - **Date:** 2026-11-30
 - **Context:** Mission NR-063 reconstructed SFT V3 from 7,297 unique UCIP seeds with 0% cross-split leakage, expanded Corpus V7 to 4.92M clean tokens with full provenance, built a 14-track independent evaluation (9.52% pure neural baseline), and passed a 20-step 38M diagnostic pilot.
 - **Decision:** Declare the 38M training pipeline, Token Contract V2, and SFT V3 **READY**, and the overall program **CONDITIONALLY READY** pending bulk external dump ingestion to close the 30.08M token pretraining deficit.
+
+### Decision 010: NR-064 Pipeline Integrity & SFT V3.1 Quality Correction
+- **Date:** 2026-11-30
+- **Context:** NR-064 audited NR-063, confirmed tied embeddings (`embedding.weight` == `lm_head.weight`), fixed causal next-token shift and independent validation in the 50-step pilot (`val_loss` 5.3023 -> 3.3992), rebuilt SFT V3.1 without fake multi-turn concatenation, and repaired Corpus V7.1 to exact BPE token counts.
+- **Decision:** Maintain **CONDITIONALLY READY** status. SFT V3.1 and the 38M causal training pipeline are verified; production training remains sealed pending explicit user authorization.

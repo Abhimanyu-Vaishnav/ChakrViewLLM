@@ -1,0 +1,67 @@
+{
+  "tied_groups": [
+    [
+      "embedding.weight",
+      "lm_head.weight"
+    ]
+  ],
+  "unique_params": 37499392,
+  "checkpoints": {
+    "stage1_38m_cpu": {
+      "shape": [
+        1,
+        4,
+        4096
+      ],
+      "finite_logits": true,
+      "tied_after_load": [
+        [
+          "embedding.weight",
+          "lm_head.weight"
+        ]
+      ]
+    },
+    "stage1_38m_cuda": {
+      "shape": [
+        1,
+        4,
+        4096
+      ],
+      "finite_logits": true,
+      "tied_after_load": [
+        [
+          "embedding.weight",
+          "lm_head.weight"
+        ]
+      ]
+    },
+    "conversational_sft_cpu": {
+      "shape": [
+        1,
+        4,
+        4096
+      ],
+      "finite_logits": true,
+      "tied_after_load": [
+        [
+          "embedding.weight",
+          "lm_head.weight"
+        ]
+      ]
+    },
+    "conversational_sft_cuda": {
+      "shape": [
+        1,
+        4,
+        4096
+      ],
+      "finite_logits": true,
+      "tied_after_load": [
+        [
+          "embedding.weight",
+          "lm_head.weight"
+        ]
+      ]
+    }
+  }
+}
