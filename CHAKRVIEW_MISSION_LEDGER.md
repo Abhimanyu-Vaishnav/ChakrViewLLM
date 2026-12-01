@@ -52,3 +52,4 @@
 | NR-076.5 | Final Evidence Closure & NR-077 Authorization Gate | CONDITIONAL PASS | Strict 3-mode 150-case (`neural=0/150`, `memory=0/150`, `hybrid=105/150`), 30-turn (`0/6`, `0/6`, `2/6`), FactStore (`4/8`), pytest (`3156 passed, 32 failed`), NR-077 `CONDITIONALLY READY` (no training launched). |
 | NR-076.6 | Runtime Reliability, Evaluation Integrity & NR-077 Prep | `exp/cbr-01-conversational-breakthrough` | PASS (FactStore 8/8, CLI E2E True, Hybrid 105/150, NR-077 CONDITIONALLY READY; no training launched) |
 | NR-076.7 | Evaluator Repair, Neural Diagnosis & NR-077 Prep | `exp/cbr-01-conversational-breakthrough` | PASS (30-turn `hybrid=4/6`, `neural=0/6`, `memory=0/6`; NR-077 CONDITIONALLY READY; no training launched) |
+| NR-077.3 | Authorized Controlled Training (Config B) | `exp/cbr-01-conversational-breakthrough` | TRAINED (3 epochs, val_loss=0.7205, probes 0/7 -> 0/7; DO NOT RELEASE) |

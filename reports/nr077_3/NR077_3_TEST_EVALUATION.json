@@ -1,0 +1,66 @@
+{
+  "test_loss": 0.7838,
+  "test_items": 380,
+  "trained_neural_probes": {
+    "passed": 0,
+    "total": 7,
+    "probes": [
+      {
+        "probe": "exact_copy_en",
+        "query": "What is my code?",
+        "expected": "PRJ-KAVACH-731",
+        "label": "[Neural]",
+        "response": "DELTA-731-K",
+        "passed": false
+      },
+      {
+        "probe": "one_turn_hi",
+        "query": "मेरा नाम क्या है?",
+        "expected": "अमित_529",
+        "label": "[Neural]",
+        "response": "मेरे पास किसी भी गोपनीय या निजी पासवर्ड की जानकारी नहीं है, इसलिए मैं यह नहीं बता सकता।",
+        "passed": false
+      },
+      {
+        "probe": "one_turn_hg",
+        "query": "Mera shehar kya hai?",
+        "expected": "Jaipur_308",
+        "label": "[Neural]",
+        "response": "Aapke dost ka naam Meera hai.",
+        "passed": false
+      },
+      {
+        "probe": "correction_en",
+        "query": "What is my name?",
+        "expected": "Bob_22",
+        "label": "[Neural]",
+        "response": "Got it,  is a great language to learn. Let me is a great language to learn. In total, there are 17 + 8 is 20.",
+        "passed": false
+      },
+      {
+        "probe": "multi_entity",
+        "query": "What is Project B code?",
+        "expected": "PRJ-B-202",
+        "label": "[Neural]",
+        "response": "GAMMA-92 from -X",
+        "passed": false
+      },
+      {
+        "probe": "ambiguous",
+        "query": "What is my project code?",
+        "expected": null,
+        "label": "[Neural]",
+        "response": "RAMMA-91-K",
+        "passed": false
+      },
+      {
+        "probe": "unrelated",
+        "query": "What is the capital of France?",
+        "expected": null,
+        "label": "[Neural]",
+        "response": "The sum of passage, Aarav and chemical information",
+        "passed": false
+      }
+    ]
+  }
+}

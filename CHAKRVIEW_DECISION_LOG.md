@@ -148,3 +148,7 @@
 ## Decision 029: NR-076.7 Evaluator Repair & Neural Memory Diagnosis
 - **Date:** 2026-12-01
 - **Decision:** Repaired 30-turn evaluator query injection (`neural=0/6`, `memory=0/6`, `hybrid=4/6`), diagnosed 30-turn truncation + summary loss + 1-turn copy failure, classified all 32 pytest failures (`0` regressions), and classified NR-077 as `CONDITIONALLY READY` (no training launched).
+
+## Decision 030: NR-077.3 Controlled Training Execution & Release Gate
+- **Date:** 2026-12-01
+- **Decision:** Executed 1 authorized Config B training run (`3` epochs, `570` updates, `peak_vram_mb=1345.94`, `val_loss=0.7205`, `test_loss=0.7838`). Pure-neural probes remained `0/7` (`probes_before=0/7`, `probes_after=0/7`). Decided **DO NOT RELEASE**; canonical NR-072 checkpoint remains unchanged.
