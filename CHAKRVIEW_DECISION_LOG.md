@@ -144,3 +144,7 @@
 ## Decision 028: NR-076.6 Runtime Reliability, Evaluation Integrity & NR-077 Conditional Gate
 - **Date:** 2026-12-01
 - **Decision:** Repaired FactStore underscored identifier extraction (`8/8`), atomic `import_json()`, and CLI `/import`/`/export`/unknown-command handling (`True` across all 3 CPU modes). Re-ran strict 3-mode evaluation (`Hybrid=105/150`, `Neural=0/150`, `Memory=0/150`, `unauthorized_disclosures=0`, `query_mutations=0`) and isolated 30-turn probes (`Hybrid=4/6`, `Neural=0/6`, `Memory=0/6`). Classified NR-077 as `CONDITIONALLY READY` (no training launched).
+
+## Decision 029: NR-076.7 Evaluator Repair & Neural Memory Diagnosis
+- **Date:** 2026-12-01
+- **Decision:** Repaired 30-turn evaluator query injection (`neural=0/6`, `memory=0/6`, `hybrid=4/6`), diagnosed 30-turn truncation + summary loss + 1-turn copy failure, classified all 32 pytest failures (`0` regressions), and classified NR-077 as `CONDITIONALLY READY` (no training launched).
