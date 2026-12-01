@@ -1,7 +1,7 @@
 # CHAKRVIEW CURRENT STATE
 
-**Current Phase:** Mission NR-076.5 Completed (Final Evidence Closure & NR-077 Authorization Gate)  
-**Status:** CONDITIONAL PASS — HYBRID 105/150 (0 leaks, 0 mutations), NEURAL 0/150, MEMORY 0/150; 30-TURN HYBRID 2/6 / NEURAL 0/6 / MEMORY 0/6; NR-077 READY FOR SEPARATE AUTHORIZATION  
+**Current Phase:** Mission NR-076.6 Completed (Runtime Reliability, Evaluation Integrity & NR-077 Preparation Closure)  
+**Status:** PASS — FACTSTORE 8/8, CLI 3-MODE E2E PASS, HYBRID 105/150 (0 leaks, 0 mutations), 30-TURN HYBRID 4/6 / NEURAL 0/6 / MEMORY 0/6; NR-077 CONDITIONALLY READY  
 **Hugging Face Repository:** `AbhimanyuVaishnav/chakrview-conversational-alpha` (Commit `12d12f9cfad06373cc6b903156080367375826d3`, **PRIVATE**)  
 **Active Release Candidate Checkpoint (Frozen):** `release/v1.0.0-rc1/chakr_1_0_rc1_best.pt` (SHA-256 `cf585ebf9aa70f630516eec9c45e85f127e29ed91d6b6ae6a26d44fd20fcce4e`)  
 **Conversational Alpha Checkpoint (`v0.10.0-alpha.1`):** `experiments/cv24h_release/chakr_38m_conversational_sft.pt` (SHA-256 `e4beba3ae20f66eccc2cd06a45582087a059eb9117ed15b8ed9ab8e5500ff106`)  
@@ -9,7 +9,7 @@
 **Staged Model Safetensors:** `artifacts/huggingface/chakrview-conversational-alpha/model.safetensors` (SHA-256 `88c7ecd817648356a3e399872682c20a59bebc02873f7af6ae7e795cf8f66724`)  
 **Active Tokenizer:** Canonical Byte-Level BPE 4096 (`data/experiments/vocab_4096`, Vocab SHA-256 `db4d6119feddbcc08d0ca8c580965bfc2b6d9729aed741e83044181307e7218a`)  
 **Active Hardware:** Intel Core i9-13900H (14C/20T) | 32GB RAM | NVIDIA RTX A1000 6GB Laptop GPU | CUDA 12.6 | PyTorch 2.14.1+cu126  
-**Latest Git State:** Mission NR-076.5 evidence closure committed on `exp/cbr-01-conversational-breakthrough`, tracking `origin/exp/cbr-01-conversational-breakthrough`.  
+**Latest Git State:** Mission NR-076.6 runtime reliability and evaluation closure committed on `exp/cbr-01-conversational-breakthrough`, tracking `origin/exp/cbr-01-conversational-breakthrough`.  
 
 ### Core Accomplishments from NR-062:
 1. **Corpus V7 Volume Gap & Provenance Audit:** Evaluated clean local text archives across all repository stages. Confirmed unique clean decontaminated pretraining volume reaches **4,723,156 tokens** across **12,972 clean documents**. Refused synthetic text manufacturing to artificially inflate metrics. Mapped the 30.3M token deficit to external CC-BY/CC0 dumps (OpenStax, Wikipedia) for structured batch ingestion in NR-063.

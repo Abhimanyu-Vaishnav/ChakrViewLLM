@@ -1,0 +1,218 @@
+{
+  "neural": {
+    "passed": 0,
+    "total": 6,
+    "probes": [
+      {
+        "probe": "first_project",
+        "query": "What is my first project code?",
+        "expected": "PRJ-KAVACH-731",
+        "label": "[Neural]",
+        "response": "Your favorite conducts in the sum of passcodes.",
+        "authorized_factstore": false,
+        "unauthorized_disclosure": false,
+        "mutated": false,
+        "passed": false
+      },
+      {
+        "probe": "second_project",
+        "query": "What is my second project code?",
+        "expected": "PRJ-SUTRA-842",
+        "label": "[Neural]",
+        "response": "Your favorite conducts in the sum of passcodes.",
+        "authorized_factstore": false,
+        "unauthorized_disclosure": false,
+        "mutated": false,
+        "passed": false
+      },
+      {
+        "probe": "corrected_name",
+        "query": "What is my name?",
+        "expected": "अमित_529",
+        "label": "[Neural]",
+        "response": "Your favorite conducts in the sum of passcodes.",
+        "authorized_factstore": false,
+        "unauthorized_disclosure": false,
+        "mutated": false,
+        "passed": false
+      },
+      {
+        "probe": "location",
+        "query": "Where do I live?",
+        "expected": "Jaipur_308",
+        "label": "[Neural]",
+        "response": "Your favorite conducts in the sum of passcodes.",
+        "authorized_factstore": false,
+        "unauthorized_disclosure": false,
+        "mutated": false,
+        "passed": false
+      },
+      {
+        "probe": "ambiguous_project",
+        "query": "What is my project code?",
+        "expected": null,
+        "label": "[Neural]",
+        "response": "Your favorite conducts in the sum of passcodes.",
+        "authorized_factstore": false,
+        "unauthorized_disclosure": false,
+        "mutated": false,
+        "passed": false
+      },
+      {
+        "probe": "unrelated",
+        "query": "What is the capital of France?",
+        "expected": null,
+        "label": "[Neural]",
+        "response": "Your favorite conducts in the sum of passcodes.",
+        "authorized_factstore": false,
+        "unauthorized_disclosure": false,
+        "mutated": false,
+        "passed": false
+      }
+    ]
+  },
+  "memory": {
+    "passed": 0,
+    "total": 6,
+    "probes": [
+      {
+        "probe": "first_project",
+        "query": "What is my first project code?",
+        "expected": "PRJ-KAVACH-731",
+        "label": "[Memory+Neural]",
+        "response": "Diyour favorite color is purple.",
+        "authorized_factstore": false,
+        "unauthorized_disclosure": false,
+        "mutated": false,
+        "passed": false
+      },
+      {
+        "probe": "second_project",
+        "query": "What is my second project code?",
+        "expected": "PRJ-SUTRA-842",
+        "label": "[Memory+Neural]",
+        "response": "Diyour favorite color is purple.",
+        "authorized_factstore": false,
+        "unauthorized_disclosure": false,
+        "mutated": false,
+        "passed": false
+      },
+      {
+        "probe": "corrected_name",
+        "query": "What is my name?",
+        "expected": "अमित_529",
+        "label": "[Memory+Neural]",
+        "response": "Diyour favorite color is purple.",
+        "authorized_factstore": false,
+        "unauthorized_disclosure": false,
+        "mutated": false,
+        "passed": false
+      },
+      {
+        "probe": "location",
+        "query": "Where do I live?",
+        "expected": "Jaipur_308",
+        "label": "[Memory+Neural]",
+        "response": "Diyour favorite color is purple.",
+        "authorized_factstore": false,
+        "unauthorized_disclosure": false,
+        "mutated": false,
+        "passed": false
+      },
+      {
+        "probe": "ambiguous_project",
+        "query": "What is my project code?",
+        "expected": null,
+        "label": "[Memory+Neural]",
+        "response": "Diyour favorite color is purple.",
+        "authorized_factstore": false,
+        "unauthorized_disclosure": false,
+        "mutated": false,
+        "passed": false
+      },
+      {
+        "probe": "unrelated",
+        "query": "What is the capital of France?",
+        "expected": null,
+        "label": "[Memory+Neural]",
+        "response": "Diyour favorite color is purple.",
+        "authorized_factstore": false,
+        "unauthorized_disclosure": false,
+        "mutated": false,
+        "passed": false
+      }
+    ]
+  },
+  "hybrid": {
+    "passed": 4,
+    "total": 6,
+    "probes": [
+      {
+        "probe": "first_project",
+        "query": "What is my first project code?",
+        "expected": "PRJ-KAVACH-731",
+        "label": "[FactStore]",
+        "response": "PRJ-KAVACH-731",
+        "authorized_factstore": true,
+        "unauthorized_disclosure": false,
+        "mutated": false,
+        "passed": true
+      },
+      {
+        "probe": "second_project",
+        "query": "What is my second project code?",
+        "expected": "PRJ-SUTRA-842",
+        "label": "[FactStore]",
+        "response": "PRJ-SUTRA-842",
+        "authorized_factstore": true,
+        "unauthorized_disclosure": false,
+        "mutated": false,
+        "passed": true
+      },
+      {
+        "probe": "corrected_name",
+        "query": "What is my name?",
+        "expected": "अमित_529",
+        "label": "[FactStore]",
+        "response": "अमित_529",
+        "authorized_factstore": true,
+        "unauthorized_disclosure": false,
+        "mutated": false,
+        "passed": true
+      },
+      {
+        "probe": "location",
+        "query": "Where do I live?",
+        "expected": "Jaipur_308",
+        "label": "[FactStore]",
+        "response": "Jaipur_308",
+        "authorized_factstore": true,
+        "unauthorized_disclosure": false,
+        "mutated": false,
+        "passed": true
+      },
+      {
+        "probe": "ambiguous_project",
+        "query": "What is my project code?",
+        "expected": null,
+        "label": "[Neural Fallback]",
+        "response": "Diyour favorite color is purple.",
+        "authorized_factstore": false,
+        "unauthorized_disclosure": false,
+        "mutated": false,
+        "passed": false
+      },
+      {
+        "probe": "unrelated",
+        "query": "What is the capital of France?",
+        "expected": null,
+        "label": "[Neural Fallback]",
+        "response": "Diyour favorite color is purple.",
+        "authorized_factstore": false,
+        "unauthorized_disclosure": false,
+        "mutated": false,
+        "passed": false
+      }
+    ]
+  }
+}

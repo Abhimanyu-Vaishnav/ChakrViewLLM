@@ -55,21 +55,21 @@ class ConversationManager:
 
     def _extract_structured_facts(self, text: str, turn_idx: int):
         # Skip pure negative statements without correction
-        is_corr = bool(re.search(r"(?:correction|actually|galat\s+tha|गलत\s+था|सही\s+नाम|correct\s+name|moved\s+to|bola\s+tha)", text, re.IGNORECASE))
+        is_corr = bool(re.search(r"(?:correction|actually|galat\s+tha|गलत\s+था|सही\s+नाम|correct\s+name|moved\s+to|bola\s+tha|nahi\s*,\s*mera\s+naam|नहीं\s*,\s*मेरा\s+नाम|not\s+\S+\s*,\s*my\s+name)", text, re.IGNORECASE))
         if re.search(r"\b(not|never|nahi|नहीं)\b", text, re.IGNORECASE) and not is_corr:
             return
 
         ent_proj = "project_2" if re.search(r"(?:second\s+project|project\s+b|doosre\s+project|दूसरे\s+प्रोजेक्ट)", text, re.IGNORECASE) else "project_1"
 
         patterns = [
-            (ent_proj, "project", "project_code", "en", r"(?:project\s+code\s+is|project\s+b\s+code\s+is|code\s+is)\s+([A-Za-z0-9\-]+)"),
-            (ent_proj, "project", "project_code", "hi", r"(?:प्रोजेक्ट\s+कोड|प्रयोगशाला\s+का\s+कोड)\s+([A-Za-z0-9\-\u0900-\u097F]+)"),
-            (ent_proj, "project", "project_name", "en", r"(?:second\s+project\s+is\s+named|project\s+is\s+named|project\s+ka\s+naam)\s+([A-Za-z0-9\-\u0900-\u097F]+)"),
-            (ent_proj, "project", "project_name", "hi", r"(?:प्रोजेक्ट\s+का\s+नाम)\s+([A-Za-z0-9\-\u0900-\u097F]+)"),
-            ("user", "person", "location", "en", r"(?:live\s+in|moved\s+to)\s+([A-Za-z0-9\-\u0900-\u097F]+)"),
-            ("user", "person", "location", "hi", r"(?:मैं|Main)\s+([A-Za-z0-9\-\u0900-\u097F]+)\s+(?:में\s+रहता\s+हूँ|mein\s+rehta\s+hoon)"),
-            ("user", "person", "name", "en", r"(?:my\s+name\s+is|correct\s+name\s+is|mera\s+naam|sahi\s+naam)\s+([A-Za-z0-9\-\u0900-\u097F]+)"),
-            ("user", "person", "name", "hi", r"(?:मेरा\s+नाम\s+\S+\s+नहीं[,\s]+|मेरा\s+नाम|सही\s+नाम)\s*([A-Za-z0-9\-\u0900-\u097F]+)"),
+            (ent_proj, "project", "project_code", "en", r"(?:project\s+code\s+is|project\s+b\s+code\s+is|code\s+is)\s+([A-Za-z0-9_\-]+)"),
+            (ent_proj, "project", "project_code", "hi", r"(?:प्रोजेक्ट\s+कोड|प्रयोगशाला\s+का\s+कोड)\s+([A-Za-z0-9_\-\u0900-\u097F]+)"),
+            (ent_proj, "project", "project_name", "en", r"(?:second\s+project\s+is\s+named|project\s+is\s+named|project\s+ka\s+naam)\s+([A-Za-z0-9_\-\u0900-\u097F]+)"),
+            (ent_proj, "project", "project_name", "hi", r"(?:प्रोजेक्ट\s+का\s+नाम)\s+([A-Za-z0-9_\-\u0900-\u097F]+)"),
+            ("user", "person", "location", "en", r"(?:live\s+in|moved\s+to)\s+([A-Za-z0-9_\-\u0900-\u097F]+)"),
+            ("user", "person", "location", "hi", r"(?:मैं|Main)\s+([A-Za-z0-9_\-\u0900-\u097F]+)\s+(?:में\s+रहता\s+हूँ|mein\s+rehta\s+hoon)"),
+            ("user", "person", "name", "en", r"(?:my\s+name\s+is|correct\s+name\s+is|mera\s+naam|sahi\s+naam)\s+([A-Za-z0-9_\-\u0900-\u097F]+)"),
+            ("user", "person", "name", "hi", r"(?:मेरा\s+नाम\s+\S+\s+नहीं[,\s]+|मेरा\s+नाम|सही\s+नाम)\s*([A-Za-z0-9_\-\u0900-\u097F]+)"),
         ]
         for ent_id, ent_type, attr, lang, pat in patterns:
             for m in re.finditer(pat, text, re.IGNORECASE):
@@ -125,10 +125,26 @@ class ConversationManager:
 
     def import_json(self, path: str):
         data = json.loads(Path(path).read_text(encoding="utf-8"))
-        self.conversation_id = data.get("conversation_id", str(uuid.uuid4())[:8])
-        self.archived_summary = data.get("archived_summary", "")
-        self.facts = data.get("facts", [])
-        self.turns = data.get("turns", [])
+        if not isinstance(data, dict):
+            raise ValueError("Invalid conversation state: root must be a JSON object")
+        conv_id = data.get("conversation_id", str(uuid.uuid4())[:8])
+        archived_summary = data.get("archived_summary", "")
+        facts = data.get("facts", [])
+        turns = data.get("turns", [])
+        if not isinstance(conv_id, str) or not isinstance(archived_summary, str):
+            raise ValueError("Invalid conversation_id or archived_summary type")
+        if not isinstance(facts, list) or not isinstance(turns, list):
+            raise ValueError("Invalid facts or turns type: must be lists")
+        for f in facts:
+            if not isinstance(f, dict) or not all(k in f for k in ("entity_id", "attribute", "value", "status")):
+                raise ValueError("Invalid fact record in imported state")
+        for t in turns:
+            if not isinstance(t, dict) or "role" not in t:
+                raise ValueError("Invalid turn record in imported state")
+        self.conversation_id = conv_id
+        self.archived_summary = archived_summary
+        self.facts = facts
+        self.turns = turns
 
     def build_prompt_ids(self, include_summary: bool = True) -> List[int]:
         budget = max(8, self.max_context_tokens - self.reserve_gen_tokens)

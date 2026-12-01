@@ -140,3 +140,7 @@
 - **Date:** 2026-11-30
 - **Decision:** Classify NR-076.5 as **CONDITIONAL PASS** and NR-077 as **CONDITIONALLY READY** (training NOT launched).
 - **Rationale:** Strict response-content scoring confirmed `0/150` for `neural` and `memory`, `105/150` for `hybrid` (failing 45 abstention/unrelated cases), `0/6` (`neural`/`memory`) and `2/6` (`hybrid`) on 30-turn semantic probes, `4/8` on FactStore audit, and `3156 passed / 32 failed` on `pytest`.
+
+## Decision 028: NR-076.6 Runtime Reliability, Evaluation Integrity & NR-077 Conditional Gate
+- **Date:** 2026-12-01
+- **Decision:** Repaired FactStore underscored identifier extraction (`8/8`), atomic `import_json()`, and CLI `/import`/`/export`/unknown-command handling (`True` across all 3 CPU modes). Re-ran strict 3-mode evaluation (`Hybrid=105/150`, `Neural=0/150`, `Memory=0/150`, `unauthorized_disclosures=0`, `query_mutations=0`) and isolated 30-turn probes (`Hybrid=4/6`, `Neural=0/6`, `Memory=0/6`). Classified NR-077 as `CONDITIONALLY READY` (no training launched).

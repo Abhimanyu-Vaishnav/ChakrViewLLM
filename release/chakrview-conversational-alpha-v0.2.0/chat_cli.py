@@ -99,13 +99,22 @@ def main():
             continue
         if user_in.startswith("/export "):
             out_p = user_in.split(" ", 1)[1].strip()
-            mgr.export_json(out_p)
-            print(f"[Exported] {out_p}")
+            try:
+                mgr.export_json(out_p)
+                print(f"[Exported] {out_p}")
+            except OSError as e:
+                print(f"[Export Error] {e}")
             continue
         if user_in.startswith("/import "):
             in_p = user_in.split(" ", 1)[1].strip()
-            mgr.import_json(in_p)
-            print(f"[Imported] {in_p} (ID: {mgr.conversation_id}, turns: {len(mgr.turns)})")
+            try:
+                mgr.import_json(in_p)
+                print(f"[Imported] {in_p} (ID: {mgr.conversation_id}, turns: {len(mgr.turns)})")
+            except (OSError, ValueError) as e:
+                print(f"[Import Error] {e}")
+            continue
+        if user_in.startswith("/"):
+            print(f"[Unknown Command] {user_in.split()[0]}")
             continue
 
         mgr.add_turn("user", user_in)
