@@ -1,10 +1,51 @@
 {
-  "mission": "NR-092",
-  "status": "TRAINING_NOT_LAUNCHED",
-  "runner_ready": true,
-  "tests": {
-    "test_nr092_eval_runner": "PASS",
-    "test_nr092_prep": "PASS",
-    "test_nr092_readiness": "PASS"
+  "candidates": [
+    {
+      "checkpoint_path": "D:\\Project\\ChakrView\\checkpoints\\nr092\\chakr_38m_nr092_ep1.pt",
+      "ckpt_sha256": "0674af9ab536f22591da3887a9b92865f1875f1b5a84f20e8ecdfba070c46cf1",
+      "suite_version": "nr092_eval_v1",
+      "factstore_enabled": false,
+      "locked_200": 158,
+      "nr083_100": 52,
+      "nr086_phrasing": 33,
+      "val_loss": 0.1376
+    },
+    {
+      "checkpoint_path": "D:\\Project\\ChakrView\\checkpoints\\nr092\\chakr_38m_nr092_ep2.pt",
+      "ckpt_sha256": "a539757fba876f0debb0f0947e876768aaa36e20a80a3f0d99d69e32c75c095c",
+      "suite_version": "nr092_eval_v1",
+      "factstore_enabled": false,
+      "locked_200": 146,
+      "nr083_100": 60,
+      "nr086_phrasing": 24,
+      "val_loss": 0.1302
+    },
+    {
+      "checkpoint_path": "D:\\Project\\ChakrView\\checkpoints\\nr092\\chakr_38m_nr092_ep3.pt",
+      "ckpt_sha256": "7aae1ca75e8f0e445d5ab309ec77efe14ca3b2e8f9ee1d7eb5fbefeb814aa763",
+      "suite_version": "nr092_eval_v1",
+      "factstore_enabled": false,
+      "locked_200": 150,
+      "nr083_100": 58,
+      "nr086_phrasing": 34,
+      "val_loss": 0.1291
+    }
+  ],
+  "errors": [],
+  "rejections": [
+    {
+      "index": 1,
+      "reason": "below_min_locked_200"
+    }
+  ],
+  "selected_best": {
+    "checkpoint_path": "D:\\Project\\ChakrView\\checkpoints\\nr092\\chakr_38m_nr092_ep3.pt",
+    "ckpt_sha256": "7aae1ca75e8f0e445d5ab309ec77efe14ca3b2e8f9ee1d7eb5fbefeb814aa763",
+    "suite_version": "nr092_eval_v1",
+    "factstore_enabled": false,
+    "locked_200": 150,
+    "nr083_100": 58,
+    "nr086_phrasing": 34,
+    "val_loss": 0.1291
   }
 }
