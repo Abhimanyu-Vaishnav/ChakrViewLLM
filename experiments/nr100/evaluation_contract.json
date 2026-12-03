@@ -1,0 +1,31 @@
+{
+  "contract_version": "1.0.0",
+  "mode": "NEURAL_ONLY_DETERMINISTIC",
+  "factstore_enabled": false,
+  "deterministic_retrieval_enabled": false,
+  "bos_token_id": 0,
+  "eos_token_id": 2,
+  "max_new_tokens": 24,
+  "decoding": "greedy",
+  "checkpoints": {
+    "nr092_ep3": {
+      "path": "checkpoints/nr092/chakr_38m_nr092_ep3.pt",
+      "expected_sha256": "7aae1ca75e8f0e445d5ab309ec77efe14ca3b2e8f9ee1d7eb5fbefeb814aa763"
+    },
+    "nr097_best": {
+      "path": "checkpoints/nr097/chakr_38m_nr097_best.pt",
+      "expected_sha256": "ca2a6702fd3c8fbe58c0b45709b65f9ab58bc91b6fc6216acca4bc426baaca6f"
+    }
+  },
+  "abstention_keywords": [
+    "don't know",
+    "not sure",
+    "not provided",
+    "missing",
+    "wasn't",
+    "no secondary",
+    "no backup"
+  ],
+  "natural_conv_min_chars": 2,
+  "statuses": ["PASS", "FAIL", "INVALID"]
+}
