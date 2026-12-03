@@ -1,0 +1,14 @@
+{
+  "parent_checkpoint": "checkpoints/nr097/chakr_38m_nr097_best.pt",
+  "parent_sha256": "ca2a6702fd3c8fbe58c0b45709b65f9ab58bc91b6fc6216acca4bc426baaca6f",
+  "nr100_canonical_baseline": {
+    "nr093": {"overall": "40/200", "natural_conv": "25/25", "abstention": "15/15", "exact_match": "0/160"},
+    "nr097_heldout": {"overall": "441/1000", "immediate_copy": "129/200", "correction": "129/200", "multi_entity": "126/200", "delayed_recall": "12/200", "abstention": "45/200"}
+  },
+  "acceptance_criteria": {
+    "nr097_delayed_recall_min": 100,
+    "nr093_exact_match_min": 40,
+    "nr093_abstention_min": 12,
+    "max_regression_pp": 5.0
+  }
+}
