@@ -86,9 +86,10 @@ def run_training(cfg_dict=None):
     warmup_steps = max(1, int(0.1 * total_steps))
     sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: float(s + 1) / float(warmup_steps) if s < warmup_steps else max(0.1, 0.5 * (1.0 + math.cos(math.pi * float(s - warmup_steps) / float(max(1, total_steps - warmup_steps))))))
 
+    run_name = cfg_d.get("run_name", "nr089")
     best_val, bad, updates = float("inf"), 0, 0
-    best_ckpt = ckpt_dir / "chakr_38m_nr089_best.pt"
-    last_ckpt = ckpt_dir / "chakr_38m_nr089_last.pt"
+    best_ckpt = ckpt_dir / f"chakr_38m_{run_name}_best.pt"
+    last_ckpt = ckpt_dir / f"chakr_38m_{run_name}_last.pt"
     log_lines = []
 
     try:
@@ -135,6 +136,7 @@ def run_training(cfg_dict=None):
                 "rng_python": random.getstate(), "rng_torch": torch.get_rng_state(),
             }
             torch.save(state_bundle, str(last_ckpt))
+            torch.save(state_bundle, str(ckpt_dir / f"chakr_38m_{run_name}_ep{ep}.pt"))
             if vl < best_val:
                 best_val, bad = vl, 0
                 torch.save(state_bundle, str(best_ckpt))
@@ -143,10 +145,10 @@ def run_training(cfg_dict=None):
                 if bad >= 2:
                     break
     except KeyboardInterrupt:
-        torch.save({"model_state_dict": model.state_dict(), "updates": updates}, str(ckpt_dir / "chakr_38m_nr089_interrupted.pt"))
+        torch.save({"model_state_dict": model.state_dict(), "updates": updates}, str(ckpt_dir / f"chakr_38m_{run_name}_interrupted.pt"))
         raise
     finally:
-        (log_dir / "NR089_TRAINING_LOG.jsonl").write_text("\n".join(log_lines) + "\n", encoding="utf-8")
+        (log_dir / f"{run_name.upper()}_TRAINING_LOG.jsonl").write_text("\n".join(log_lines) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

@@ -1,5 +1,6 @@
 """NR-092 Configuration."""
 NR092_CONFIG = {
+    "run_name": "nr092",
     "init_ckpt": "checkpoints/nr089/chakr_38m_nr089_best.pt",
     "train_data": "data/sft/nr092/train.jsonl",
     "val_data": "data/sft/nr092/validation.jsonl",
