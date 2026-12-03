@@ -1,0 +1,47 @@
+{
+  "status": "NR101_COMPLETED — MULTIPLE_CAUSES_IDENTIFIED | TRAINING_NOT_LAUNCHED",
+  "hypotheses": {
+    "H1_pointer_qk_alignment": {
+      "status": "PARTIAL_CAUSE",
+      "confidence": "high",
+      "supporting_evidence": "In full_unmasked delayed recall, ptr_hit is False; in casual phrasing ptr_hit is True (1/4).",
+      "contradicting_evidence": "In distractor_experiments, ptr_hit is 3/4 across 1-4 distractors, and in identifier_only_src_mask ptr_hit=True (100%) still fails exact_match."
+    },
+    "H2_gate_calibration": {
+      "status": "VERIFIED_PRIMARY_CAUSE",
+      "confidence": "high",
+      "supporting_evidence": "Even with identifier_only_src_mask (ptr_hit=True), first_p_gen is 0.9962 (nr092_ep3) and 0.9805 (nr097_best), suppressing copying and forcing abstention.",
+      "contradicting_evidence": "None."
+    },
+    "H3_distractor_interference": {
+      "status": "VERIFIED_CO_CAUSE",
+      "confidence": "high",
+      "supporting_evidence": "Adding 0->1->2->4 distractors monotonically increases mean_first_p_gen from 0.5760 to 0.8509 (nr097_best) while ptr_hit stays 3/4.",
+      "contradicting_evidence": "None."
+    },
+    "H4_position_sensitivity": {
+      "status": "WEAK_CONTRIBUTOR",
+      "confidence": "medium",
+      "supporting_evidence": "beginning/middle/end all fail with first_p_gen >= 0.978.",
+      "contradicting_evidence": "All positions fail equally due to H2 (p_gen collapse)."
+    },
+    "H5_multi_token_identifier_failure": {
+      "status": "VERIFIED_SECONDARY_CAUSE",
+      "confidence": "high",
+      "supporting_evidence": "nr097_best frequently emits partial suffix '.41' or '1.41' instead of full 'WD-1241'.",
+      "contradicting_evidence": "None."
+    },
+    "H6_phrasing_generalization_failure": {
+      "status": "VERIFIED_CO_CAUSE",
+      "confidence": "high",
+      "supporting_evidence": "0/160 exact_match on NR-093 for both checkpoints; direct/casual/indirect phrasings trigger first_p_gen >= 0.96.",
+      "contradicting_evidence": "None."
+    },
+    "H7_generation_path_issue": {
+      "status": "REFUTED",
+      "confidence": "high",
+      "supporting_evidence": "None.",
+      "contradicting_evidence": "Step-by-step trace_generation matches model.generate_greedy; failure occurs at step 0 argmax(p_final) due to p_gen -> 1.0."
+    }
+  }
+}
