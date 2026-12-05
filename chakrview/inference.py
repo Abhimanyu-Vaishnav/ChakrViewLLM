@@ -1,4 +1,4 @@
-"""Clean multi-turn inference API for ChakrView (FactStore disabled)."""
+"""Clean multi-turn inference API for ChakrView (100% independent, offline)."""
 import sys
 from typing import Optional
 
@@ -15,7 +15,7 @@ from conversation_manager import ConversationManager
 
 
 class ChakrViewSession:
-    """Offline, neural-only multi-turn conversation session."""
+    """Offline, independent neural-only multi-turn conversation session."""
 
     def __init__(self, config: Optional[InferenceConfig] = None):
         self.config = config or InferenceConfig()
@@ -32,7 +32,16 @@ class ChakrViewSession:
             return ""
         self.manager.add_turn("user", msg, extract_facts=False)
         prompt_ids = self.manager.build_prompt_ids(include_summary=False)
-        out_ids = self.model.generate_greedy(prompt_ids, max_new_tokens=self.config.max_new_tokens, device=self.device)
-        response = self.tok.decode(out_ids).strip()
+        x = torch.tensor([prompt_ids], dtype=torch.long, device=self.device)
+        out_ids = []
+        for _ in range(self.config.max_new_tokens):
+            out = self.model(x)
+            logits = out[0] if isinstance(out, tuple) else out
+            nid = int(logits[0, -1].argmax().item())
+            if nid == 2:
+                break
+            out_ids.append(nid)
+            x = torch.cat([x, torch.tensor([[nid]], dtype=torch.long, device=self.device)], dim=1)
+        response = self.tok.decode(out_ids, errors="replace").strip()
         self.manager.add_turn("assistant", response, extract_facts=False)
         return response
