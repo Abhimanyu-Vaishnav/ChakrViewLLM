@@ -12,11 +12,11 @@ from modeling_chakrgenesis import ChakrGenesis38M, Genesis38MConfig
 
 @dataclass
 class Genesis300MConfig(Genesis38MConfig):
-    d_model: int = 1024
+    d_model: int = 1280
     n_layers: int = 24
-    n_q_heads: int = 16
-    n_kv_heads: int = 8
-    d_ff: int = 2816
+    n_q_heads: int = 20
+    n_kv_heads: int = 10
+    d_ff: int = 3584
 
 
 def build_300m_model():
