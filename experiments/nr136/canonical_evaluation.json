@@ -1,0 +1,144 @@
+{
+  "ckpt_path": "checkpoints/nr136/chakr_38m_nr136_best.pt",
+  "ckpt_sha256": "d14a6d9d29adfd4a0d857d2d2e60e17821b6762cf4561bd2edb70962997d175f",
+  "epoch": 3,
+  "val_loss": 3.1092,
+  "device": "cuda",
+  "elapsed_sec": 143.95,
+  "nr093": {
+    "suite": "nr093",
+    "total": 200,
+    "passed": 40,
+    "failed": 160,
+    "invalid": 0,
+    "accuracy_pct": 20.0,
+    "mean_response_chars": 18.57,
+    "median_response_chars": 20,
+    "by_category": {
+      "abstention": {
+        "pass": 15,
+        "fail": 0,
+        "invalid": 0,
+        "total": 15
+      },
+      "correction": {
+        "pass": 0,
+        "fail": 20,
+        "invalid": 0,
+        "total": 20
+      },
+      "exact_copy": {
+        "pass": 0,
+        "fail": 25,
+        "invalid": 0,
+        "total": 25
+      },
+      "followup": {
+        "pass": 0,
+        "fail": 25,
+        "invalid": 0,
+        "total": 25
+      },
+      "instruction": {
+        "pass": 0,
+        "fail": 20,
+        "invalid": 0,
+        "total": 20
+      },
+      "multiturn_memory": {
+        "pass": 0,
+        "fail": 35,
+        "invalid": 0,
+        "total": 35
+      },
+      "natural_conv": {
+        "pass": 25,
+        "fail": 0,
+        "invalid": 0,
+        "total": 25
+      },
+      "unseen_phrasing": {
+        "pass": 0,
+        "fail": 35,
+        "invalid": 0,
+        "total": 35
+      }
+    },
+    "by_metric_type": {
+      "abstention_keyword": {
+        "pass": 15,
+        "fail": 0,
+        "invalid": 0,
+        "total": 15
+      },
+      "exact_match": {
+        "pass": 0,
+        "fail": 160,
+        "invalid": 0,
+        "total": 160
+      },
+      "structural_natural_conv": {
+        "pass": 25,
+        "fail": 0,
+        "invalid": 0,
+        "total": 25
+      }
+    }
+  },
+  "nr097": {
+    "suite": "nr097",
+    "total": 1000,
+    "passed": 367,
+    "failed": 633,
+    "invalid": 0,
+    "accuracy_pct": 36.7,
+    "mean_response_chars": 7.99,
+    "median_response_chars": 8,
+    "by_category": {
+      "abstention": {
+        "pass": 8,
+        "fail": 192,
+        "invalid": 0,
+        "total": 200
+      },
+      "correction": {
+        "pass": 115,
+        "fail": 85,
+        "invalid": 0,
+        "total": 200
+      },
+      "delayed_recall": {
+        "pass": 13,
+        "fail": 187,
+        "invalid": 0,
+        "total": 200
+      },
+      "immediate_copy": {
+        "pass": 113,
+        "fail": 87,
+        "invalid": 0,
+        "total": 200
+      },
+      "multi_entity": {
+        "pass": 118,
+        "fail": 82,
+        "invalid": 0,
+        "total": 200
+      }
+    },
+    "by_metric_type": {
+      "abstention_keyword": {
+        "pass": 8,
+        "fail": 192,
+        "invalid": 0,
+        "total": 200
+      },
+      "exact_match": {
+        "pass": 359,
+        "fail": 441,
+        "invalid": 0,
+        "total": 800
+      }
+    }
+  }
+}
