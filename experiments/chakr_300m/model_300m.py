@@ -20,7 +20,7 @@ class Genesis300MConfig:
     n_kv_heads: int = 8
     d_ff: int = 2816
     rope_theta: float = 10000.0
-    norm_eps: float = 1e-5
+    rms_norm_eps: float = 1e-5
     tie_word_embeddings: bool = True
 
 
