@@ -1,0 +1,85 @@
+"""Colab + Kaggle Ready Training Script for ChakrGenesis 300M (FP16 AMP + Resume)."""
+import argparse
+import json
+import sys
+import time
+from pathlib import Path
+import torch
+import torch.nn.functional as F
+
+ROOT = Path(__file__).resolve().parents[2]
+PKG_DIR = ROOT / "release" / "chakrview-conversational-alpha-v0.2.0"
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(PKG_DIR))
+sys.path.insert(0, str(ROOT / "experiments" / "chakr_300m"))
+
+from model_300m import build_300m_model
+from tokenization_chakrview import load_tokenizer_artifacts
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--save-dir", type=str, default="checkpoints/chakr_300m")
+    parser.add_argument("--steps", type=int, default=1000)
+    parser.add_argument("--batch-size", type=int, default=4)
+    parser.add_argument("--grad-accum", type=int, default=8)
+    parser.add_argument("--lr", type=float, default=3e-4)
+    parser.add_argument("--seq-len", type=int, default=512)
+    args = parser.parse_args()
+
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    save_dir = Path(args.save_dir)
+    save_dir.mkdir(parents=True, exist_ok=True)
+    ckpt_path = save_dir / "chakr_300m_latest.pt"
+
+    model = build_300m_model().to(device)
+    print(f"Loaded ChakrGenesis300M on {device} | params={sum(p.numel() for p in model.parameters()):,}")
+    opt = torch.optim.AdamW(model.parameters(), lr=args.lr, betas=(0.9, 0.95), weight_decay=0.1)
+    scaler = torch.amp.GradScaler("cuda", enabled=(device == "cuda"))
+
+    start_step = 0
+    if ckpt_path.exists():
+        st = torch.load(str(ckpt_path), map_location=device, weights_only=True)
+        model.load_state_dict(st["model_state_dict"])
+        opt.load_state_dict(st["optimizer_state_dict"])
+        start_step = st.get("step", 0)
+        print(f"Resumed from step {start_step}")
+
+    from datasets import load_dataset
+    tok = load_tokenizer_artifacts(str(PKG_DIR / "vocab_4096"))[0]
+    ds = load_dataset("HuggingFaceFW/fineweb-edu", name="sample-10BT", split="train", streaming=True)
+    it = iter(ds)
+
+    model.train()
+    t0 = time.time()
+    for step in range(start_step + 1, args.steps + 1):
+        opt.zero_grad()
+        total_loss = 0.0
+        for _ in range(args.grad_accum):
+            batch_ids = []
+            while len(batch_ids) < args.batch_size:
+                txt = next(it)["text"]
+                ids = [0] + tok.encode(txt)[: args.seq_len - 1]
+                if len(ids) >= 32:
+                    ids = ids + [2] * (args.seq_len - len(ids))
+                    batch_ids.append(ids[: args.seq_len])
+            x = torch.tensor(batch_ids, dtype=torch.long, device=device)
+            with torch.amp.autocast("cuda", enabled=(device == "cuda")):
+                out = model(x[:, :-1])
+                logits = out[0] if isinstance(out, tuple) else out
+                loss = F.cross_entropy(logits.reshape(-1, logits.size(-1)), x[:, 1:].reshape(-1))
+            scaler.scale(loss / args.grad_accum).backward()
+            total_loss += float(loss.item()) / args.grad_accum
+
+        scaler.unscale_(opt)
+        torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+        scaler.step(opt)
+        scaler.update()
+
+        if step % 50 == 0 or step == args.steps:
+            print(json.dumps({"step": step, "loss": round(total_loss, 4), "elapsed_s": round(time.time() - t0, 1)}))
+            torch.save({"step": step, "model_state_dict": model.state_dict(), "optimizer_state_dict": opt.state_dict()}, ckpt_path)
+
+
+if __name__ == "__main__":
+    main()
