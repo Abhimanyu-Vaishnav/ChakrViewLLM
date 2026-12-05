@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 @dataclass
 class InferenceConfig:
-    checkpoint_path: Path = ROOT / "checkpoints" / "v1_1" / "chakr_38m_v1_1_best.pt"
+    checkpoint_path: Path = ROOT / "checkpoints" / "v1_2" / "chakr_38m_v1_2_best.pt"
     tokenizer_dir: Path = ROOT / "release" / "chakrview-conversational-alpha-v0.2.0" / "vocab_4096"
     max_new_tokens: int = 64
     device: str = "auto"
