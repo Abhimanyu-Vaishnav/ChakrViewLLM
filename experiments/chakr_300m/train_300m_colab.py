@@ -95,6 +95,7 @@ def main():
                     api = HfApi(token=hf_token)
                     api.create_repo(repo_id=args.hf_repo, exist_ok=True, private=True)
                     api.upload_file(path_or_fileobj=str(ckpt_path), path_in_repo="chakr_300m_latest.pt", repo_id=args.hf_repo)
+                    api.super_squash_history(repo_id=args.hf_repo, repo_type="model")
                     print(f"Synced step {step} to HF Hub: {args.hf_repo}")
                 except Exception as e:
                     print(f"HF Hub upload warning: {e}")
