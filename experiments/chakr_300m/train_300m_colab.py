@@ -25,7 +25,10 @@ def main():
     parser.add_argument("--grad-accum", type=int, default=8)
     parser.add_argument("--lr", type=float, default=3e-4)
     parser.add_argument("--seq-len", type=int, default=512)
+    parser.add_argument("--hf-repo", type=str, default="")
+    parser.add_argument("--hf-token", type=str, default="")
     args = parser.parse_args()
+    hf_token = args.hf_token or os.environ.get("HF_TOKEN", "")
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
     save_dir = Path(args.save_dir)
@@ -38,6 +41,13 @@ def main():
     scaler = torch.amp.GradScaler("cuda", enabled=(device == "cuda"))
 
     start_step = 0
+    if not ckpt_path.exists() and args.hf_repo:
+        try:
+            from huggingface_hub import hf_hub_download
+            dl = hf_hub_download(repo_id=args.hf_repo, filename="chakr_300m_latest.pt", token=hf_token or None, local_dir=str(save_dir))
+            print(f"Downloaded checkpoint from HF Hub: {dl}")
+        except Exception as e:
+            print(f"HF Hub download skipped ({e})")
     if ckpt_path.exists():
         st = torch.load(str(ckpt_path), map_location=device, weights_only=True)
         model.load_state_dict(st["model_state_dict"])
@@ -79,6 +89,15 @@ def main():
         if step % 50 == 0 or step == args.steps:
             print(json.dumps({"step": step, "loss": round(total_loss, 4), "elapsed_s": round(time.time() - t0, 1)}))
             torch.save({"step": step, "model_state_dict": model.state_dict(), "optimizer_state_dict": opt.state_dict()}, ckpt_path)
+            if args.hf_repo and hf_token and (step % 100 == 0 or step == args.steps):
+                try:
+                    from huggingface_hub import HfApi
+                    api = HfApi(token=hf_token)
+                    api.create_repo(repo_id=args.hf_repo, exist_ok=True, private=True)
+                    api.upload_file(path_or_fileobj=str(ckpt_path), path_in_repo="chakr_300m_latest.pt", repo_id=args.hf_repo)
+                    print(f"Synced step {step} to HF Hub: {args.hf_repo}")
+                except Exception as e:
+                    print(f"HF Hub upload warning: {e}")
 
 
 if __name__ == "__main__":
