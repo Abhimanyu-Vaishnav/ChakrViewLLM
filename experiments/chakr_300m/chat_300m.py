@@ -16,13 +16,16 @@ from tokenization_chakrview import load_tokenizer_artifacts
 
 
 @torch.no_grad()
-def generate_reply(model, tok, prompt: str, device: str, max_new_tokens: int = 120, temp: float = 0.4, top_k: int = 40) -> str:
+def generate_reply(model, tok, prompt: str, device: str, max_new_tokens: int = 120, temp: float = 0.5, top_k: int = 40, rep_penalty: float = 1.2) -> str:
     ids = [0] + tok.encode(prompt)
     x = torch.tensor([ids[-400:]], dtype=torch.long, device=device)
     for _ in range(max_new_tokens):
         with torch.amp.autocast("cuda", enabled=(device == "cuda")):
             out = model(x)
             logits = (out[0] if isinstance(out, tuple) else out)[:, -1, :] / max(temp, 1e-5)
+        if rep_penalty != 1.0:
+            for tid in set(x[0, -64:].tolist()):
+                logits[0, tid] = logits[0, tid] / rep_penalty if logits[0, tid] > 0 else logits[0, tid] * rep_penalty
         if top_k > 0:
             v, _ = torch.topk(logits, min(top_k, logits.size(-1)))
             logits[logits < v[:, [-1]]] = -float("Inf")
