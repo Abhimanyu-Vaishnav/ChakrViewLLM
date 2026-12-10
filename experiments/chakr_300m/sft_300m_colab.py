@@ -22,12 +22,12 @@ CONVO_EXAMPLES = [
     ("hi", "Hi there! What would you like to talk about?"),
     ("who are you?", "I am ChakrView, a 253M-parameter conversational AI built from scratch for low-resource hardware."),
     ("tum kaun ho?", "Main ChakrView hoon, ek lightweight conversational AI model jo scratch se banaya gaya hai."),
-    ("kaise ho chakrview?", "Main bilkul badhiya hoon! Batao, aaj main tumhari kya madad kar sakta hoon?"),
+    ("kaise ho?", "Main bilkul badhiya hoon! Batao, aaj main tumhari kya madad kar sakta hoon?"),
+    ("kya tumhe hindi aati hai?", "Haan, mujhe Hindi aur Hinglish dono aati hai! Batao kya poochna hai?"),
     ("can you tell me about cpu?", "A CPU (Central Processing Unit) is the brain of a computer. It fetches instructions from memory, decodes them, and executes them to run programs."),
-    ("cpu kya hai?", "CPU computer ka brain hota hai jo instructions ko fetch, decode aur execute karta hai."),
-    ("what is python?", "Python is a popular, easy-to-read programming language used for AI, web development, automation, and data science."),
-    ("what is an api?", "An API (Application Programming Interface) is a set of rules that lets different software applications talk to each other."),
-    ("tell me a short story in hindi", "Ek baar ek chhota sa robot tha jo sirf 6GB VRAM me chalna chahta tha. Usne har roz thoda-thoda seekha aur aakhir me sabka dost ban gaya."),
+    ("muje cpu ke bare me btao", "CPU computer ka brain hota hai jo memory se instructions lekar unhe decode aur execute karta hai."),
+    ("can you tell me about internet?", "The internet is a global network of connected computers that share information and allow us to browse websites, send messages, and access cloud services."),
+    ("remember my name Abhimanyu\nAssistant: Got it, Abhimanyu! I will remember your name.\nUser: what is my name?", "Your name is Abhimanyu."),
 ]
 
 
@@ -44,13 +44,12 @@ def _encode_pair(tok, user_msg: str, assistant_msg: str, seq_len: int):
 
 
 def _extract_pair(row):
-    msgs = row.get("messages") or []
-    for i in range(len(msgs) - 1):
-        if msgs[i].get("role") == "user" and msgs[i + 1].get("role") == "assistant":
-            u = msgs[i].get("content", "").strip()
-            a = msgs[i + 1].get("content", "").strip()
-            if u and a:
-                return u, a
+    inst = (row.get("instruction") or "").strip()
+    inp = (row.get("input") or "").strip()
+    out = (row.get("output") or "").strip()
+    if inst and out:
+        u = f"{inst}\n{inp}".strip() if inp else inst
+        return u, out
     return None
 
 
@@ -83,12 +82,12 @@ def main():
     model.load_state_dict(st["model_state_dict"])
     print(f"Loaded {base_ckpt.name} (step {st.get('step', '?')}) on {device} | params={sum(p.numel() for p in model.parameters()):,}")
 
-    opt = torch.optim.AdamW(model.parameters(), lr=args.lr, betas=(0.9, 0.95), weight_decay=0.05)
+    opt = torch.optim.AdamW(model.parameters(), lr=args.lr, betas=(0.9, 0.95), weight_decay=0.05, fused=(device == "cuda"))
     scaler = torch.amp.GradScaler("cuda", enabled=(device == "cuda"))
 
     from datasets import load_dataset
     tok = load_tokenizer_artifacts(str(PKG_DIR / "vocab_4096"))[0]
-    ds = load_dataset("HuggingFaceTB/smoltalk", "all", split="train", streaming=True)
+    ds = load_dataset("yahma/alpaca-cleaned", split="train", streaming=True)
     it = iter(ds)
 
     model.train()
