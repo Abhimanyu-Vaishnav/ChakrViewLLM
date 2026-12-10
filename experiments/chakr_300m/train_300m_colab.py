@@ -37,7 +37,7 @@ def main():
 
     model = build_300m_model().to(device)
     print(f"Loaded ChakrGenesis300M on {device} | params={sum(p.numel() for p in model.parameters()):,}")
-    opt = torch.optim.AdamW(model.parameters(), lr=args.lr, betas=(0.9, 0.95), weight_decay=0.1, fused=(device == "cuda"))
+    opt = torch.optim.AdamW(model.parameters(), lr=args.lr, betas=(0.9, 0.95), weight_decay=0.1)
     scaler = torch.amp.GradScaler("cuda", enabled=(device == "cuda"))
 
     start_step = 0
