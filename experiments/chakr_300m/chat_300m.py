@@ -63,10 +63,16 @@ def web_search(query: str) -> str:
         pass
     if not parts:
         try:
-            wp_url = f"https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch={urllib.parse.quote(q)}&format=json&srlimit=1"
+            wp_url = f"https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch={urllib.parse.quote(q)}&srinfo=suggestion&format=json&srlimit=1"
             with urllib.request.urlopen(urllib.request.Request(wp_url, headers={"User-Agent": "ChakrViewAgent/1.0"}), timeout=8) as resp:
                 wp = json.loads(resp.read().decode("utf-8", errors="ignore"))
             hits = (wp.get("query") or {}).get("search") or []
+            if not hits:
+                sug = ((wp.get("query") or {}).get("searchinfo") or {}).get("suggestion")
+                if sug:
+                    wp_url2 = f"https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch={urllib.parse.quote(sug)}&format=json&srlimit=1"
+                    with urllib.request.urlopen(urllib.request.Request(wp_url2, headers={"User-Agent": "ChakrViewAgent/1.0"}), timeout=8) as resp2:
+                        hits = (json.loads(resp2.read().decode("utf-8", errors="ignore")).get("query") or {}).get("search") or []
             if hits:
                 title = hits[0]["title"]
                 sum_url = f"https://en.wikipedia.org/api/rest_v1/page/summary/{urllib.parse.quote(title.replace(' ', '_'))}"
@@ -74,6 +80,19 @@ def web_search(query: str) -> str:
                     sdata = json.loads(sresp.read().decode("utf-8", errors="ignore"))
                 if sdata.get("extract"):
                     parts.append(sdata["extract"])
+        except Exception:
+            pass
+    if not parts:
+        try:
+            ddg_url = f"https://html.duckduckgo.com/html/?q={urllib.parse.quote(q)}"
+            req = urllib.request.Request(ddg_url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=8) as resp:
+                body = resp.read().decode("utf-8", errors="ignore")
+            snippets = re.findall(r'class="result__snippet"[^>]*>(.*?)</a>', body, flags=re.S)
+            for s in snippets[:3]:
+                clean_s = html.unescape(re.sub(r"<[^>]+>", "", s)).strip()
+                if clean_s:
+                    parts.append(clean_s)
         except Exception:
             pass
     return "\n".join(parts).strip()
