@@ -44,18 +44,38 @@ def generate_reply(model, tok, prompt: str, device: str, max_new_tokens: int = 1
 
 
 def web_search(query: str) -> str:
-    """Fetch concise web snippets via DuckDuckGo Instant Answer API."""
-    url = f"https://api.duckduckgo.com/?q={urllib.parse.quote(query)}&format=json&no_html=1&skip_disambig=1"
+    """Fetch concise web snippets via DuckDuckGo Instant Answer + Wikipedia fallback."""
+    clean_q = re.sub(r"\b(what is|who is|explain|tell me about|kya hai|kaun hai|define|how does|and its working|working of)\b", "", query, flags=re.I).strip(" ?.,")
+    q = clean_q or query
+    url = f"https://api.duckduckgo.com/?q={urllib.parse.quote(q)}&format=json&no_html=1&skip_disambig=1"
     req = urllib.request.Request(url, headers={"User-Agent": "ChakrViewAgent/1.0"})
-    with urllib.request.urlopen(req, timeout=8) as resp:
-        data = json.loads(resp.read().decode("utf-8", errors="ignore"))
     parts = []
-    if data.get("AbstractText"):
-        parts.append(html.unescape(data["AbstractText"]))
-    for t in (data.get("RelatedTopics") or [])[:3]:
-        if isinstance(t, dict) and t.get("Text"):
-            parts.append(html.unescape(t["Text"]))
-    return "\n".join(parts).strip() or "No instant summary found."
+    try:
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+        if data.get("AbstractText"):
+            parts.append(html.unescape(data["AbstractText"]))
+        for t in (data.get("RelatedTopics") or [])[:3]:
+            if isinstance(t, dict) and t.get("Text"):
+                parts.append(html.unescape(t["Text"]))
+    except Exception:
+        pass
+    if not parts:
+        try:
+            wp_url = f"https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch={urllib.parse.quote(q)}&format=json&srlimit=1"
+            with urllib.request.urlopen(urllib.request.Request(wp_url, headers={"User-Agent": "ChakrViewAgent/1.0"}), timeout=8) as resp:
+                wp = json.loads(resp.read().decode("utf-8", errors="ignore"))
+            hits = (wp.get("query") or {}).get("search") or []
+            if hits:
+                title = hits[0]["title"]
+                sum_url = f"https://en.wikipedia.org/api/rest_v1/page/summary/{urllib.parse.quote(title.replace(' ', '_'))}"
+                with urllib.request.urlopen(urllib.request.Request(sum_url, headers={"User-Agent": "ChakrViewAgent/1.0"}), timeout=8) as sresp:
+                    sdata = json.loads(sresp.read().decode("utf-8", errors="ignore"))
+                if sdata.get("extract"):
+                    parts.append(sdata["extract"])
+        except Exception:
+            pass
+    return "\n".join(parts).strip()
 
 
 def try_safe_math(text: str):
@@ -195,10 +215,13 @@ def main():
             allow = input(perm_msg).strip().lower()
             if allow == "y":
                 info = web_search(user_msg)
-                save_memory(mem_path, user_msg, info)
-                learned.append({"q": user_msg, "a": info})
-                print(f"\nChakrView (Verified & Saved to Memory):\n{info}\n")
-                history = f"{history}User: {user_msg}\nAssistant: {info}\n"
+                if info:
+                    save_memory(mem_path, user_msg, info)
+                    learned.append({"q": user_msg, "a": info})
+                    print(f"\nChakrView (Verified & Saved to Memory):\n{info}\n")
+                    history = f"{history}User: {user_msg}\nAssistant: {info}\n"
+                else:
+                    print("\nChakrView: Sorry, I could not find a verified summary online for that query.\n")
                 continue
 
         prompt = f"{history}User: {user_msg}\nAssistant:"
