@@ -1,5 +1,6 @@
 """Local interactive Personal Agent chat for ChakrGenesis300M SFT model."""
 import argparse
+import difflib
 import html
 import json
 import os
@@ -110,14 +111,16 @@ def load_memory(mem_path: Path) -> list:
 
 
 def search_memory(items: list, query: str):
-    q_words = set(re.findall(r"\w+", query.lower())) - {"what", "is", "the", "a", "an", "who", "how", "tell", "me", "about", "kya", "hai"}
-    if not q_words:
-        return None
-    best, best_score = None, 0
+    q_clean = query.lower().strip()
+    q_words = set(re.findall(r"\w+", q_clean)) - {"what", "is", "the", "a", "an", "who", "how", "tell", "me", "about", "kya", "hai"}
+    best, best_score = None, 0.0
     for it in items:
-        k_words = set(re.findall(r"\w+", it.get("q", "").lower()))
-        score = len(q_words & k_words)
-        if score > best_score and score >= max(1, len(q_words) // 2):
+        it_q = it.get("q", "").lower().strip()
+        fuzzy = difflib.SequenceMatcher(None, q_clean, it_q).ratio()
+        k_words = set(re.findall(r"\w+", it_q))
+        overlap = len(q_words & k_words) / max(1, len(q_words)) if q_words else 0.0
+        score = max(fuzzy, overlap)
+        if score > best_score and score >= 0.65:
             best, best_score = it, score
     return best
 
