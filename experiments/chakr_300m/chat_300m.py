@@ -76,6 +76,38 @@ def try_safe_math(text: str):
     return f"The result of {m.group(1)} {op} {m.group(3)} is {res}."
 
 
+def load_memory(mem_path: Path) -> list:
+    if not mem_path.exists():
+        return []
+    items = []
+    for line in mem_path.read_text(encoding="utf-8", errors="ignore").splitlines():
+        if line.strip():
+            try:
+                items.append(json.loads(line))
+            except Exception:
+                pass
+    return items
+
+
+def search_memory(items: list, query: str):
+    q_words = set(re.findall(r"\w+", query.lower())) - {"what", "is", "the", "a", "an", "who", "how", "tell", "me", "about", "kya", "hai"}
+    if not q_words:
+        return None
+    best, best_score = None, 0
+    for it in items:
+        k_words = set(re.findall(r"\w+", it.get("q", "").lower()))
+        score = len(q_words & k_words)
+        if score > best_score and score >= max(1, len(q_words) // 2):
+            best, best_score = it, score
+    return best
+
+
+def save_memory(mem_path: Path, q: str, a: str):
+    mem_path.parent.mkdir(parents=True, exist_ok=True)
+    with mem_path.open("a", encoding="utf-8") as f:
+        f.write(json.dumps({"q": q, "a": a}, ensure_ascii=False) + "\n")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--ckpt", type=str, default="checkpoints/chakr_300m/chakr_300m_sft.pt")
@@ -97,8 +129,10 @@ def main():
     model.load_state_dict(st["model_state_dict"])
     model.eval()
     tok = load_tokenizer_artifacts(str(PKG_DIR / "vocab_4096"))[0]
-    print(f"ChakrGenesis300M Personal Agent ready on {device} | params={sum(p.numel() for p in model.parameters()):,}")
-    print("Commands: '/search <query>' (web search), '/doc <path> [question]', '/reset', '/exit'\n")
+    mem_path = ROOT / "memory" / "learned_facts.jsonl"
+    learned = load_memory(mem_path)
+    print(f"ChakrGenesis300M Personal Agent ready on {device} | params={sum(p.numel() for p in model.parameters()):,} | learned={len(learned)}")
+    print("Commands: '/search <query>', '/doc <path> [question]', '/reset', '/exit'\n")
 
     history = ""
     while True:
@@ -143,6 +177,23 @@ def main():
             print(f"ChakrView: {math_ans}\n")
             history = f"{history}User: {user_msg}\nAssistant: {math_ans}\n"
             continue
+
+        mem_hit = search_memory(learned, user_msg)
+        if mem_hit:
+            print(f"ChakrView (Learned Memory): {mem_hit['a']}\n")
+            history = f"{history}User: {user_msg}\nAssistant: {mem_hit['a']}\n"
+            continue
+
+        is_factual = any(w in user_msg.lower() for w in ["what is", "who is", "explain", "tell me about", "kya hai", "kaun hai", "define", "how does"])
+        if is_factual:
+            allow = input("ChakrView: Mere database me is question ka verified answer nahi hai. Kya mujhe internet pe search karne ki permission hai? [y/n]: ").strip().lower()
+            if allow == "y":
+                info = web_search(user_msg)
+                save_memory(mem_path, user_msg, info)
+                learned.append({"q": user_msg, "a": info})
+                print(f"\nChakrView (Verified & Saved to Memory):\n{info}\n")
+                history = f"{history}User: {user_msg}\nAssistant: {info}\n"
+                continue
 
         prompt = f"{history}User: {user_msg}\nAssistant:"
         reply = generate_reply(model, tok, prompt, device)
