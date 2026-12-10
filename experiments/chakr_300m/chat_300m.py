@@ -144,11 +144,17 @@ def search_memory(items: list, query: str):
     return best
 
 
-def format_bullets(text: str, max_points: int = 3) -> str:
+def smart_format(query: str, text: str) -> str:
     sents = [s.strip() for s in re.split(r"(?<=[.!?])\s+", text.replace("\n", " ")) if len(s.strip()) > 20]
     if not sents:
         return text
-    return "\n".join(f"- {s}" for s in sents[:max_points])
+    q_low = query.lower()
+    wants_points = any(w in q_low for w in ["step", "point", "list", "working", "how", "type", "feature"])
+    if wants_points and len(sents) >= 2:
+        return "\n".join(f"- {s}" for s in sents[:4])
+    if len(sents) <= 2:
+        return " ".join(sents)
+    return f"{sents[0]} {sents[1]}\n\nKey points:\n" + "\n".join(f"- {s}" for s in sents[2:4])
 
 
 def save_memory(mem_path: Path, q: str, a: str):
@@ -246,7 +252,7 @@ def main():
             if allow == "y":
                 info = web_search(user_msg)
                 if info:
-                    formatted = format_bullets(info)
+                    formatted = smart_format(user_msg, info)
                     save_memory(mem_path, user_msg, formatted)
                     learned.append({"q": user_msg, "a": formatted})
                     print(f"\n[Think] Fetched verified info, formatted into key points, and saved to Permanent Memory.\nChakrView:\n{formatted}\n")
