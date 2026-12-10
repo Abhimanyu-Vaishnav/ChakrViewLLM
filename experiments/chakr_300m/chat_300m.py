@@ -144,6 +144,13 @@ def search_memory(items: list, query: str):
     return best
 
 
+def format_bullets(text: str, max_points: int = 3) -> str:
+    sents = [s.strip() for s in re.split(r"(?<=[.!?])\s+", text.replace("\n", " ")) if len(s.strip()) > 20]
+    if not sents:
+        return text
+    return "\n".join(f"- {s}" for s in sents[:max_points])
+
+
 def save_memory(mem_path: Path, q: str, a: str):
     mem_path.parent.mkdir(parents=True, exist_ok=True)
     with mem_path.open("a", encoding="utf-8") as f:
@@ -216,19 +223,20 @@ def main():
 
         math_ans = try_safe_math(user_msg)
         if math_ans:
-            print(f"ChakrView: {math_ans}\n")
+            print(f"[Think] Detected arithmetic expression. Computing exact result.\nChakrView: {math_ans}\n")
             history = f"{history}User: {user_msg}\nAssistant: {math_ans}\n"
             continue
 
         mem_hit = search_memory(learned, user_msg)
         if mem_hit:
-            print(f"ChakrView (Learned Memory): {mem_hit['a']}\n")
+            print(f"[Think] Found verified answer in Permanent Memory (survives /reset).\nChakrView:\n{mem_hit['a']}\n")
             history = f"{history}User: {user_msg}\nAssistant: {mem_hit['a']}\n"
             continue
 
         is_hinglish = any(w in user_msg.lower() for w in ["kya", "kaun", "kaise", "hai", "btao", "batao", "muje", "mujhe", "hindi"])
         is_factual = any(w in user_msg.lower() for w in ["what is", "who is", "explain", "tell me about", "kya hai", "kaun hai", "define", "how does"])
         if is_factual:
+            print("[Think] Not found in Permanent Memory. Requesting user permission for web search.")
             perm_msg = (
                 "ChakrView: Mere database me is question ka verified answer nahi hai. Kya mujhe internet pe search karne ki permission hai? [y/n]: "
                 if is_hinglish
@@ -238,17 +246,18 @@ def main():
             if allow == "y":
                 info = web_search(user_msg)
                 if info:
-                    save_memory(mem_path, user_msg, info)
-                    learned.append({"q": user_msg, "a": info})
-                    print(f"\nChakrView (Verified & Saved to Memory):\n{info}\n")
-                    history = f"{history}User: {user_msg}\nAssistant: {info}\n"
+                    formatted = format_bullets(info)
+                    save_memory(mem_path, user_msg, formatted)
+                    learned.append({"q": user_msg, "a": formatted})
+                    print(f"\n[Think] Fetched verified info, formatted into key points, and saved to Permanent Memory.\nChakrView:\n{formatted}\n")
+                    history = f"{history}User: {user_msg}\nAssistant: {formatted}\n"
                 else:
                     print("\nChakrView: Sorry, I could not find a verified summary online for that query.\n")
                 continue
 
         prompt = f"{history}User: {user_msg}\nAssistant:"
         reply = generate_reply(model, tok, prompt, device)
-        print(f"ChakrView: {reply}\n")
+        print(f"[Think] Generating response from ChakrGenesis300M weights + temporary session context.\nChakrView: {reply}\n")
         history = f"{prompt} {reply}\n"
 
 
