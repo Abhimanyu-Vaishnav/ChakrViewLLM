@@ -144,11 +144,30 @@ def search_memory(items: list, query: str):
     return best
 
 
+def verify_relevance(query: str, text: str) -> bool:
+    """Verify fetched info actually relates to the query's key terms (fuzzy-tolerant)."""
+    stop = {"what", "is", "the", "a", "an", "who", "how", "tell", "me", "about", "kya", "hai", "kaun", "explain", "define", "can", "you", "give", "in", "2", "paragraph", "and", "its", "working"}
+    q_words = [w for w in re.findall(r"\w+", query.lower()) if w not in stop and len(w) > 2]
+    if not q_words or not text:
+        return bool(text)
+    t_words = set(re.findall(r"\w+", text.lower()))
+    matches = 0
+    for qw in q_words:
+        if qw in t_words or any(difflib.SequenceMatcher(None, qw, tw).ratio() >= 0.8 for tw in t_words):
+            matches += 1
+    return matches >= max(1, len(q_words) // 2)
+
+
 def smart_format(query: str, text: str) -> str:
     sents = [s.strip() for s in re.split(r"(?<=[.!?])\s+", text.replace("\n", " ")) if len(s.strip()) > 20]
     if not sents:
         return text
     q_low = query.lower()
+    if "paragraph" in q_low or "para" in q_low:
+        mid = max(1, len(sents[:4]) // 2)
+        p1 = " ".join(sents[:mid])
+        p2 = " ".join(sents[mid:4])
+        return f"{p1}\n\n{p2}".strip()
     wants_points = any(w in q_low for w in ["step", "point", "list", "working", "how", "type", "feature"])
     if wants_points and len(sents) >= 2:
         return "\n".join(f"- {s}" for s in sents[:4])
@@ -235,8 +254,9 @@ def main():
 
         mem_hit = search_memory(learned, user_msg)
         if mem_hit:
-            print(f"[Think] Found verified answer in Permanent Memory (survives /reset).\nChakrView:\n{mem_hit['a']}\n")
-            history = f"{history}User: {user_msg}\nAssistant: {mem_hit['a']}\n"
+            formatted = smart_format(user_msg, mem_hit["a"])
+            print(f"[Think] Found verified answer in Permanent Memory (survives /reset). Formatted per request.\nChakrView:\n{formatted}\n")
+            history = f"{history}User: {user_msg}\nAssistant: {formatted}\n"
             continue
 
         is_hinglish = any(w in user_msg.lower() for w in ["kya", "kaun", "kaise", "hai", "btao", "batao", "muje", "mujhe", "hindi"])
@@ -251,12 +271,14 @@ def main():
             allow = input(perm_msg).strip().lower()
             if allow == "y":
                 info = web_search(user_msg)
-                if info:
+                if info and verify_relevance(user_msg, info):
+                    save_memory(mem_path, user_msg, info)
+                    learned.append({"q": user_msg, "a": info})
                     formatted = smart_format(user_msg, info)
-                    save_memory(mem_path, user_msg, formatted)
-                    learned.append({"q": user_msg, "a": formatted})
-                    print(f"\n[Think] Fetched verified info, formatted into key points, and saved to Permanent Memory.\nChakrView:\n{formatted}\n")
+                    print(f"\n[Think] Verified relevance and saved raw fact to Permanent Memory.\nChakrView:\n{formatted}\n")
                     history = f"{history}User: {user_msg}\nAssistant: {formatted}\n"
+                elif info:
+                    print("\n[Think] Verification failed: fetched result looks doubtful/unrelated. Not saving to Permanent Memory.\nChakrView: I found a result online, but it looks doubtful or unrelated to your question, so I did not save it. Please rephrase or check the spelling.\n")
                 else:
                     print("\nChakrView: Sorry, I could not find a verified summary online for that query.\n")
                 continue
