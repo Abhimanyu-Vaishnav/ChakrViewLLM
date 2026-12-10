@@ -1,7 +1,12 @@
-"""Local interactive chat for ChakrGenesis300M SFT model."""
+"""Local interactive Personal Agent chat for ChakrGenesis300M SFT model."""
 import argparse
+import html
+import json
 import os
+import re
 import sys
+import urllib.parse
+import urllib.request
 from pathlib import Path
 
 import torch
@@ -38,6 +43,39 @@ def generate_reply(model, tok, prompt: str, device: str, max_new_tokens: int = 1
     return text.split("\nUser:")[0].strip()
 
 
+def web_search(query: str) -> str:
+    """Fetch concise web snippets via DuckDuckGo Instant Answer API."""
+    url = f"https://api.duckduckgo.com/?q={urllib.parse.quote(query)}&format=json&no_html=1&skip_disambig=1"
+    req = urllib.request.Request(url, headers={"User-Agent": "ChakrViewAgent/1.0"})
+    with urllib.request.urlopen(req, timeout=8) as resp:
+        data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+    parts = []
+    if data.get("AbstractText"):
+        parts.append(html.unescape(data["AbstractText"]))
+    for t in (data.get("RelatedTopics") or [])[:3]:
+        if isinstance(t, dict) and t.get("Text"):
+            parts.append(html.unescape(t["Text"]))
+    return "\n".join(parts).strip() or "No instant summary found."
+
+
+def try_safe_math(text: str):
+    m = re.search(r"(\d+(?:\.\d+)?)\s*([+\-*/])\s*(\d+(?:\.\d+)?)", text)
+    if not m:
+        return None
+    a, op, b = float(m.group(1)), m.group(2), float(m.group(3))
+    if op == "+":
+        res = a + b
+    elif op == "-":
+        res = a - b
+    elif op == "*":
+        res = a * b
+    else:
+        res = a / b if b != 0 else "undefined (division by zero)"
+    if isinstance(res, float) and res.is_integer():
+        res = int(res)
+    return f"The result of {m.group(1)} {op} {m.group(3)} is {res}."
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--ckpt", type=str, default="checkpoints/chakr_300m/chakr_300m_sft.pt")
@@ -59,8 +97,8 @@ def main():
     model.load_state_dict(st["model_state_dict"])
     model.eval()
     tok = load_tokenizer_artifacts(str(PKG_DIR / "vocab_4096"))[0]
-    print(f"ChakrGenesis300M ready on {device} | params={sum(p.numel() for p in model.parameters()):,}")
-    print("Type '/reset' to clear history, '/exit' to quit.\n")
+    print(f"ChakrGenesis300M Personal Agent ready on {device} | params={sum(p.numel() for p in model.parameters()):,}")
+    print("Commands: '/search <query>' (web search), '/doc <path> [question]', '/reset', '/exit'\n")
 
     history = ""
     while True:
@@ -73,6 +111,39 @@ def main():
             history = ""
             print("Conversation reset.\n")
             continue
+
+        if user_msg.lower().startswith("/search "):
+            q = user_msg[8:].strip()
+            allow = input(f"ChakrView: Allow web search for '{q}'? [y/n]: ").strip().lower()
+            if allow == "y":
+                info = web_search(q)
+                print(f"\n[Web Info]\n{info}\n")
+                prompt = f"User: Based on this verified info:\n{info[:800]}\nSummarize clearly for: {q}\nAssistant:"
+                reply = generate_reply(model, tok, prompt, device)
+                print(f"ChakrView: {reply}\n")
+            else:
+                print("ChakrView: Web search cancelled.\n")
+            continue
+
+        if user_msg.lower().startswith("/doc "):
+            parts = user_msg[5:].strip().split(" ", 1)
+            fpath = Path(parts[0])
+            question = parts[1] if len(parts) > 1 else "Summarize this document."
+            if not fpath.exists():
+                print(f"ChakrView: File not found: {fpath}\n")
+                continue
+            doc_text = fpath.read_text(encoding="utf-8", errors="ignore")[:1200]
+            prompt = f"User: Document content:\n{doc_text}\n\n{question}\nAssistant:"
+            reply = generate_reply(model, tok, prompt, device)
+            print(f"ChakrView: {reply}\n")
+            continue
+
+        math_ans = try_safe_math(user_msg)
+        if math_ans:
+            print(f"ChakrView: {math_ans}\n")
+            history = f"{history}User: {user_msg}\nAssistant: {math_ans}\n"
+            continue
+
         prompt = f"{history}User: {user_msg}\nAssistant:"
         reply = generate_reply(model, tok, prompt, device)
         print(f"ChakrView: {reply}\n")
