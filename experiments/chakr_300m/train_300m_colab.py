@@ -37,7 +37,7 @@ def main():
 
     model = build_300m_model().to(device)
     print(f"Loaded ChakrGenesis300M on {device} | params={sum(p.numel() for p in model.parameters()):,}")
-    opt = torch.optim.AdamW(model.parameters(), lr=args.lr, betas=(0.9, 0.95), weight_decay=0.1)
+    opt = torch.optim.AdamW(model.parameters(), lr=args.lr, betas=(0.9, 0.95), weight_decay=0.1, fused=(device == "cuda"))
     scaler = torch.amp.GradScaler("cuda", enabled=(device == "cuda"))
 
     start_step = 0
@@ -57,8 +57,19 @@ def main():
 
     from datasets import load_dataset
     tok = load_tokenizer_artifacts(str(PKG_DIR / "vocab_4096"))[0]
-    ds = load_dataset("HuggingFaceFW/fineweb-edu", name="sample-10BT", split="train", streaming=True)
+    ds = load_dataset("HuggingFaceTB/cosmopedia", "web_samples_v2", split="train", streaming=True)
     it = iter(ds)
+    token_buf = []
+
+    def next_packed_batch():
+        nonlocal token_buf
+        while len(token_buf) < args.batch_size * args.seq_len:
+            txt = next(it).get("text", "")
+            if txt:
+                token_buf.extend([0] + tok.encode(txt) + [2])
+        batch_ids = [token_buf[i * args.seq_len : (i + 1) * args.seq_len] for i in range(args.batch_size)]
+        token_buf = token_buf[args.batch_size * args.seq_len :]
+        return torch.tensor(batch_ids, dtype=torch.long, device=device)
 
     model.train()
     t0 = time.time()
@@ -66,14 +77,7 @@ def main():
         opt.zero_grad()
         total_loss = 0.0
         for _ in range(args.grad_accum):
-            batch_ids = []
-            while len(batch_ids) < args.batch_size:
-                txt = next(it)["text"]
-                ids = [0] + tok.encode(txt)[: args.seq_len - 1]
-                if len(ids) >= 32:
-                    ids = ids + [2] * (args.seq_len - len(ids))
-                    batch_ids.append(ids[: args.seq_len])
-            x = torch.tensor(batch_ids, dtype=torch.long, device=device)
+            x = next_packed_batch()
             with torch.amp.autocast("cuda", enabled=(device == "cuda")):
                 out = model(x[:, :-1])
                 logits = out[0] if isinstance(out, tuple) else out
