@@ -184,9 +184,15 @@ def main():
             history = f"{history}User: {user_msg}\nAssistant: {mem_hit['a']}\n"
             continue
 
+        is_hinglish = any(w in user_msg.lower() for w in ["kya", "kaun", "kaise", "hai", "btao", "batao", "muje", "mujhe", "hindi"])
         is_factual = any(w in user_msg.lower() for w in ["what is", "who is", "explain", "tell me about", "kya hai", "kaun hai", "define", "how does"])
         if is_factual:
-            allow = input("ChakrView: Mere database me is question ka verified answer nahi hai. Kya mujhe internet pe search karne ki permission hai? [y/n]: ").strip().lower()
+            perm_msg = (
+                "ChakrView: Mere database me is question ka verified answer nahi hai. Kya mujhe internet pe search karne ki permission hai? [y/n]: "
+                if is_hinglish
+                else "ChakrView: I don't have a verified answer for this in my database. May I search the internet? [y/n]: "
+            )
+            allow = input(perm_msg).strip().lower()
             if allow == "y":
                 info = web_search(user_msg)
                 save_memory(mem_path, user_msg, info)
