@@ -48,6 +48,7 @@ def web_search(query: str) -> str:
     """Fetch concise web snippets via DuckDuckGo Instant Answer + Wikipedia fallback."""
     clean_q = re.sub(r"\b(what is|who is|explain|tell me about|kya hai|kaun hai|define|how does|and its working|working of)\b", "", query, flags=re.I).strip(" ?.,")
     q = clean_q or query
+    q_exp = re.sub(r"\bcpu\b", "central processing unit", q, flags=re.I)
     url = f"https://api.duckduckgo.com/?q={urllib.parse.quote(q)}&format=json&no_html=1&skip_disambig=1"
     req = urllib.request.Request(url, headers={"User-Agent": "ChakrViewAgent/1.0"})
     parts = []
@@ -63,7 +64,7 @@ def web_search(query: str) -> str:
         pass
     if not parts:
         try:
-            wp_url = f"https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch={urllib.parse.quote(q)}&srinfo=suggestion&format=json&srlimit=1"
+            wp_url = f"https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch={urllib.parse.quote(q_exp)}&srinfo=suggestion&format=json&srlimit=3"
             with urllib.request.urlopen(urllib.request.Request(wp_url, headers={"User-Agent": "ChakrViewAgent/1.0"}), timeout=8) as resp:
                 wp = json.loads(resp.read().decode("utf-8", errors="ignore"))
             hits = (wp.get("query") or {}).get("search") or []
