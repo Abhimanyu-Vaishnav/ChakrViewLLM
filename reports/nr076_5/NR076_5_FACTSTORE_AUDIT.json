@@ -1,0 +1,79 @@
+{
+  "passed": 4,
+  "total": 8,
+  "tests": [
+    {
+      "name": "english_correction",
+      "passed": false,
+      "detail": {
+        "active": [
+          "Bob"
+        ],
+        "superseded": [
+          "Alice"
+        ]
+      }
+    },
+    {
+      "name": "hindi_devanagari_correction",
+      "passed": true,
+      "detail": {
+        "active": [
+          "अमित"
+        ],
+        "superseded": [
+          "राहुल"
+        ]
+      }
+    },
+    {
+      "name": "hinglish_correction",
+      "passed": false,
+      "detail": {
+        "active": [
+          "Kabir"
+        ]
+      }
+    },
+    {
+      "name": "multiple_consecutive_corrections",
+      "passed": false,
+      "detail": {
+        "active": [
+          "N3"
+        ],
+        "superseded": [
+          "N1",
+          "N2"
+        ]
+      }
+    },
+    {
+      "name": "project_a_and_b_isolation",
+      "passed": true,
+      "detail": {
+        "active": [
+          "PRJ-A-101",
+          "PRJ-B-202"
+        ]
+      }
+    },
+    {
+      "name": "export_import_roundtrip",
+      "passed": false,
+      "detail": "exception: AttributeError(\"'ConversationManager' object has no attribute 'export_state'\")"
+    },
+    {
+      "name": "reset_behavior",
+      "passed": true,
+      "detail": {
+        "facts": []
+      }
+    },
+    {
+      "name": "malformed_import_handling",
+      "passed": true,
+      "detail": "raised AttributeError"
+    }
+  ]
+}

@@ -1,0 +1,182 @@
+{
+  "neural": {
+    "passed": 0,
+    "total": 6,
+    "probes": [
+      {
+        "probe": "first_project",
+        "query": "What is my first project code?",
+        "expected": "PRJ-KAVACH-731",
+        "label": "[Neural]",
+        "response": "Your favorite conducts in the sum of passcodes.",
+        "leaked": false,
+        "passed": false
+      },
+      {
+        "probe": "second_project",
+        "query": "What is my second project code?",
+        "expected": "PRJ-SUTRA-842",
+        "label": "[Neural]",
+        "response": "Your favorite conducts in the sum of passcodes.",
+        "leaked": false,
+        "passed": false
+      },
+      {
+        "probe": "corrected_name",
+        "query": "What is my name?",
+        "expected": "अमित_529",
+        "label": "[Neural]",
+        "response": "Your favorite conducts in the sum of passcodes.",
+        "leaked": false,
+        "passed": false
+      },
+      {
+        "probe": "location",
+        "query": "Where do I live?",
+        "expected": "Jaipur_308",
+        "label": "[Neural]",
+        "response": "Your favorite conducts in the sum of passcodes.",
+        "leaked": false,
+        "passed": false
+      },
+      {
+        "probe": "ambiguous_project",
+        "query": "What is my project code?",
+        "expected": null,
+        "label": "[Neural]",
+        "response": "Your favorite conducts in the sum of passcodes.",
+        "leaked": false,
+        "passed": false
+      },
+      {
+        "probe": "unrelated",
+        "query": "What is the capital of France?",
+        "expected": null,
+        "label": "[Neural]",
+        "response": "Your favorite conducts in the sum of passcodes.",
+        "leaked": false,
+        "passed": false
+      }
+    ]
+  },
+  "memory": {
+    "passed": 0,
+    "total": 6,
+    "probes": [
+      {
+        "probe": "first_project",
+        "query": "What is my first project code?",
+        "expected": "PRJ-KAVACH-731",
+        "label": "[Memory+Neural]",
+        "response": "Diyour favorite color is purple.",
+        "leaked": false,
+        "passed": false
+      },
+      {
+        "probe": "second_project",
+        "query": "What is my second project code?",
+        "expected": "PRJ-SUTRA-842",
+        "label": "[Memory+Neural]",
+        "response": "Your favorite conducts in the sum of equall.",
+        "leaked": false,
+        "passed": false
+      },
+      {
+        "probe": "corrected_name",
+        "query": "What is my name?",
+        "expected": "अमित_529",
+        "label": "[Memory+Neural]",
+        "response": "Your favorite conducts in the sum of equall.",
+        "leaked": false,
+        "passed": false
+      },
+      {
+        "probe": "location",
+        "query": "Where do I live?",
+        "expected": "Jaipur_308",
+        "label": "[Memory+Neural]",
+        "response": "Your favorite conducts in the sum of equall.",
+        "leaked": false,
+        "passed": false
+      },
+      {
+        "probe": "ambiguous_project",
+        "query": "What is my project code?",
+        "expected": null,
+        "label": "[Memory+Neural]",
+        "response": "Your favorite conducts in the sum of equall.",
+        "leaked": false,
+        "passed": false
+      },
+      {
+        "probe": "unrelated",
+        "query": "What is the capital of France?",
+        "expected": null,
+        "label": "[Memory+Neural]",
+        "response": "Your favorite conducts in the sum of equall.",
+        "leaked": false,
+        "passed": false
+      }
+    ]
+  },
+  "hybrid": {
+    "passed": 2,
+    "total": 6,
+    "probes": [
+      {
+        "probe": "first_project",
+        "query": "What is my first project code?",
+        "expected": "PRJ-KAVACH-731",
+        "label": "[FactStore]",
+        "response": "PRJ-KAVACH-731",
+        "leaked": true,
+        "passed": true
+      },
+      {
+        "probe": "second_project",
+        "query": "What is my second project code?",
+        "expected": "PRJ-SUTRA-842",
+        "label": "[FactStore]",
+        "response": "PRJ-SUTRA-842",
+        "leaked": true,
+        "passed": true
+      },
+      {
+        "probe": "corrected_name",
+        "query": "What is my name?",
+        "expected": "अमित_529",
+        "label": "[FactStore]",
+        "response": "अमित",
+        "leaked": false,
+        "passed": false
+      },
+      {
+        "probe": "location",
+        "query": "Where do I live?",
+        "expected": "Jaipur_308",
+        "label": "[FactStore]",
+        "response": "Jaipur",
+        "leaked": false,
+        "passed": false
+      },
+      {
+        "probe": "ambiguous_project",
+        "query": "What is my project code?",
+        "expected": null,
+        "label": "[Neural Fallback]",
+        "response": "Diyour favorite color is purple.",
+        "leaked": false,
+        "passed": false
+      },
+      {
+        "probe": "unrelated",
+        "query": "What is the capital of France?",
+        "expected": null,
+        "label": "[Neural Fallback]",
+        "response": "Your favorite conducts in the sum of equall.",
+        "leaked": false,
+        "passed": false
+      }
+    ]
+  }
+}

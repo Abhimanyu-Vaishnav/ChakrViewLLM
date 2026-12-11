@@ -1,0 +1,63 @@
+{
+  "experiment": "exp1_aligned_high_density",
+  "best_val_loss": 0.8565,
+  "test_loss": 0.8135,
+  "opt_updates": 360,
+  "peak_vram_mb": 1344.94,
+  "best_ckpt_sha256": "f1c036080faea93af18122c9a333ce946b0b045b76acc15160c4620b53aa2991",
+  "neural_probes": {
+    "passed": 0,
+    "total": 7,
+    "probes": [
+      {
+        "probe": "exact_copy_en",
+        "query": "What is my code?",
+        "expected": "PRJ-KAVACH-731",
+        "response": "OMEGA-83: OMEGA-733_82",
+        "passed": false
+      },
+      {
+        "probe": "one_turn_hi",
+        "query": "मेरा नाम क्या है?",
+        "expected": "अमित_529",
+        "response": "Dividing 50_57",
+        "passed": false
+      },
+      {
+        "probe": "one_turn_hg",
+        "query": "Mera shehar kya hai?",
+        "expected": "Jaipur_308",
+        "response": "Mujhe pata nahi; aapne doosra code nahi bataya hai.",
+        "passed": false
+      },
+      {
+        "probe": "correction_en",
+        "query": "What is my name?",
+        "expected": "Bob_22",
+        "response": "Rahul re_12",
+        "passed": false
+      },
+      {
+        "probe": "multi_entity",
+        "query": "What is Project B code?",
+        "expected": "PRJ-B-202",
+        "response": "PRJ-300_X",
+        "passed": false
+      },
+      {
+        "probe": "ambiguous",
+        "query": "What is my project code?",
+        "expected": null,
+        "response": "PRJ-980_X",
+        "passed": false
+      },
+      {
+        "probe": "unrelated",
+        "query": "What is the capital of France?",
+        "expected": null,
+        "response": "The sum of passage, Anjali pursues pottery.",
+        "passed": false
+      }
+    ]
+  }
+}

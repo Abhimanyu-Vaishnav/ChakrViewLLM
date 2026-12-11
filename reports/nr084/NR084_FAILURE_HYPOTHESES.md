@@ -1,0 +1,2 @@
+# NR-084 Failure Hypotheses
+1. **Primary Hypothesis:** Training on diverse 2–10 turn conversations with varied entity labels (`badge ID`, `ticket`, `reference`, `Alpha`/`Beta`), filler turns, follow-up references (`"that earlier value"`), and instruction constraints (`"Reply with only the code"`) will improve NR-083 multi-turn accuracy (`15/100`) while preserving NR-082's `115/200` copy capability.

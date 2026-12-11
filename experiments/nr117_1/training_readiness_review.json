@@ -1,0 +1,31 @@
+{
+  "parent_sha256_verified": "df8ac9d196590eb81c1a5188a6b515b0d3604cb9903e3c58b57538cfd0109d6f",
+  "config_reviewed": {
+    "experiment": "NR-117",
+    "mode": "CORRECTED_ABSTENTION_SUPERVISION_PREPARATION",
+    "parent_checkpoint": "checkpoints/nr111/chakr_38m_nr111_best.pt",
+    "parent_sha256": "df8ac9d196590eb81c1a5188a6b515b0d3604cb9903e3c58b57538cfd0109d6f",
+    "trainable_modules": [
+      "relevance_gate",
+      "copy_head.gate_proj"
+    ],
+    "frozen_modules": [
+      "backbone",
+      "copy_head.q_proj",
+      "copy_head.k_proj"
+    ],
+    "optimizer": "AdamW",
+    "learning_rate": 2e-05,
+    "grad_clip": 1.0,
+    "relevance_loss_weight": 0.25,
+    "gate_loss_weight": 0.25,
+    "batch_size": 4,
+    "grad_accum_steps": 4,
+    "max_epochs": 3,
+    "max_seq_len": 256,
+    "seed": 11701,
+    "estimated_vram_mb": 350,
+    "expected_runtime_sec": 35
+  },
+  "status": "READY_FOR_NR118_TRAINING_AUTHORIZATION"
+}
