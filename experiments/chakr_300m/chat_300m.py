@@ -11,6 +11,7 @@ import urllib.request
 from pathlib import Path
 
 import torch
+import torch.nn.functional as F
 
 ROOT = Path(__file__).resolve().parents[2]
 PKG_DIR = ROOT / "release" / "chakrview-conversational-alpha-v0.2.0"
@@ -177,6 +178,26 @@ def smart_format(query: str, text: str) -> str:
     return f"{sents[0]} {sents[1]}\n\nKey points:\n" + "\n".join(f"- {s}" for s in sents[2:4])
 
 
+def online_learn_step(model, opt, tok, prompt: str, target: str, device: str):
+    p_ids = [0] + tok.encode(prompt)[-256:]
+    t_ids = tok.encode(f" {target.strip()}")[:192] + [2]
+    ids = p_ids + t_ids
+    lbls = [-100] * len(p_ids) + t_ids
+    x = torch.tensor([ids[:-1]], dtype=torch.long, device=device)
+    y = torch.tensor([lbls[1:]], dtype=torch.long, device=device)
+    model.train()
+    opt.zero_grad()
+    with torch.amp.autocast("cuda", enabled=(device == "cuda")):
+        out = model(x)
+        logits = out[0] if isinstance(out, tuple) else out
+        loss = F.cross_entropy(logits.reshape(-1, logits.size(-1)), y.reshape(-1), ignore_index=-100)
+    loss.backward()
+    torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+    opt.step()
+    model.eval()
+    return float(loss.item())
+
+
 def save_memory(mem_path: Path, q: str, a: str):
     mem_path.parent.mkdir(parents=True, exist_ok=True)
     with mem_path.open("a", encoding="utf-8") as f:
@@ -199,10 +220,15 @@ def main():
         hf_hub_download(repo_id=args.hf_repo, filename="chakr_300m_sft.pt", token=hf_token or None, local_dir=str(ckpt_path.parent))
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
+    rl_ckpt = ckpt_path.parent / "chakr_300m_rl.pt"
+    load_path = rl_ckpt if rl_ckpt.exists() else ckpt_path
     model = build_300m_model().to(device)
-    st = torch.load(str(ckpt_path), map_location=device, weights_only=True)
+    st = torch.load(str(load_path), map_location=device, weights_only=True)
     model.load_state_dict(st["model_state_dict"])
     model.eval()
+    rl_opt = torch.optim.AdamW(model.parameters(), lr=1e-5)
+    rl_points, rl_updates = 0, 0
+    fb_path = ROOT / "memory" / "rl_feedback.jsonl"
     tok = load_tokenizer_artifacts(str(PKG_DIR / "vocab_4096"))[0]
     mem_path = ROOT / "memory" / "learned_facts.jsonl"
     learned = load_memory(mem_path)
@@ -215,6 +241,9 @@ def main():
         if not user_msg:
             continue
         if user_msg.lower() == "/exit":
+            if rl_updates > 0:
+                torch.save({"model_state_dict": model.state_dict()}, rl_ckpt)
+                print(f"Saved {rl_updates} online RL updates to {rl_ckpt.name}.")
             break
         if user_msg.lower() == "/reset":
             history = ""
@@ -287,7 +316,30 @@ def main():
         prompt = f"{history}User: {user_msg}\nAssistant:"
         reply = generate_reply(model, tok, prompt, device)
         print(f"[Think] Generating response from ChakrGenesis300M weights + temporary session context.\nChakrView: {reply}\n")
-        history = f"{prompt} {reply}\n"
+        fb = input("Feedback [+ good / - bad / Enter skip]: ").strip()
+        if fb == "+":
+            rl_points += 1
+            rl_updates += 1
+            loss_val = online_learn_step(model, rl_opt, tok, prompt, reply, device)
+            save_memory(fb_path, user_msg, reply)
+            print(f"[RL] +1 point (Total: {rl_points}) | Reinforced (loss={loss_val:.3f})\n")
+            history = f"{prompt} {reply}\n"
+        elif fb == "-":
+            rl_points -= 1
+            better = input("Better answer (or Enter to skip): ").strip()
+            if better:
+                rl_updates += 1
+                loss_val = online_learn_step(model, rl_opt, tok, prompt, better, device)
+                save_memory(fb_path, user_msg, better)
+                print(f"[RL] -1 point (Total: {rl_points}) | Learned correction (loss={loss_val:.3f})\n")
+                history = f"{prompt} {better}\n"
+            else:
+                print(f"[RL] -1 point (Total: {rl_points})\n")
+                history = f"{prompt} {reply}\n"
+        else:
+            history = f"{prompt} {reply}\n"
+        if rl_updates > 0 and rl_updates % 5 == 0:
+            torch.save({"model_state_dict": model.state_dict()}, rl_ckpt)
 
 
 if __name__ == "__main__":
