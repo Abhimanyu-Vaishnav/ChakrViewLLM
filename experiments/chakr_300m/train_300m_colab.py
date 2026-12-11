@@ -93,7 +93,7 @@ def main():
         if step % 50 == 0 or step == args.steps:
             print(json.dumps({"step": step, "loss": round(total_loss, 4), "elapsed_s": round(time.time() - t0, 1)}))
             torch.save({"step": step, "model_state_dict": model.state_dict(), "optimizer_state_dict": opt.state_dict()}, ckpt_path)
-            if args.hf_repo and hf_token and (step % 100 == 0 or step == args.steps):
+            if args.hf_repo and hf_token and (step % 500 == 0 or step == args.steps):
                 try:
                     from huggingface_hub import HfApi
                     api = HfApi(token=hf_token)
