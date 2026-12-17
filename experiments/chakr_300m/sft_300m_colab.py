@@ -89,6 +89,10 @@ def main():
     tok = load_tokenizer_artifacts(str(PKG_DIR / "vocab_4096"))[0]
     ds = load_dataset("yahma/alpaca-cleaned", split="train", streaming=True)
     it = iter(ds)
+    try:
+        gsm_it = iter(load_dataset("openai/gsm8k", "main", split="train", streaming=True))
+    except Exception:
+        gsm_it = None
 
     model.train()
     t0 = time.time()
@@ -100,6 +104,9 @@ def main():
             while len(batch_x) < args.batch_size:
                 if acc_i == 0 and len(batch_x) == 0:
                     u, a = CONVO_EXAMPLES[(step - 1) % len(CONVO_EXAMPLES)]
+                elif gsm_it is not None and acc_i % 4 == 1 and len(batch_x) == 0:
+                    row = next(gsm_it)
+                    u, a = row["question"].strip(), row["answer"].strip()
                 else:
                     pair = _extract_pair(next(it))
                     if not pair:
