@@ -90,9 +90,10 @@ def main():
     ds = load_dataset("yahma/alpaca-cleaned", split="train", streaming=True)
     it = iter(ds)
     try:
-        gsm_it = iter(load_dataset("openai/gsm8k", "main", split="train", streaming=True))
+        gsm_ds = load_dataset("openai/gsm8k", "main", split="train", streaming=True)
+        gsm_it = iter(gsm_ds)
     except Exception:
-        gsm_it = None
+        gsm_ds, gsm_it = None, None
 
     model.train()
     t0 = time.time()
@@ -105,10 +106,19 @@ def main():
                 if acc_i == 0 and len(batch_x) == 0:
                     u, a = CONVO_EXAMPLES[(step - 1) % len(CONVO_EXAMPLES)]
                 elif gsm_it is not None and acc_i % 4 == 1 and len(batch_x) == 0:
-                    row = next(gsm_it)
+                    try:
+                        row = next(gsm_it)
+                    except StopIteration:
+                        gsm_it = iter(gsm_ds)
+                        row = next(gsm_it)
                     u, a = row["question"].strip(), row["answer"].strip()
                 else:
-                    pair = _extract_pair(next(it))
+                    try:
+                        row = next(it)
+                    except StopIteration:
+                        it = iter(ds)
+                        row = next(it)
+                    pair = _extract_pair(row)
                     if not pair:
                         continue
                     u, a = pair
