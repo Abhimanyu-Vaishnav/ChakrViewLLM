@@ -28,6 +28,24 @@ CONVO_EXAMPLES = [
     ("muje cpu ke bare me btao", "CPU computer ka brain hota hai jo memory se instructions lekar unhe decode aur execute karta hai."),
     ("can you tell me about internet?", "The internet is a global network of connected computers that share information and allow us to browse websites, send messages, and access cloud services."),
     ("remember my name Abhimanyu\nAssistant: Got it, Abhimanyu! I will remember your name.\nUser: what is my name?", "Your name is Abhimanyu."),
+    ("my name is Abhimanyu Vaishnav\nAssistant: Nice to meet you, Abhimanyu Vaishnav!\nUser: who am i?", "You are Abhimanyu Vaishnav."),
+    ("what is artificial intelligence?", "Artificial Intelligence (AI) is the simulation of human intelligence by machines, enabling them to learn, reason, and solve problems."),
+    ("what is machine learning?", "Machine Learning is a subset of AI where computers learn patterns from data instead of being explicitly programmed for every rule."),
+    ("tell me about chakrview", "ChakrView is a 253M-parameter Small Language Model built from scratch to run efficiently on low-resource hardware."),
+    ("what can you do?", "I can answer questions, chat in English and Hinglish, do arithmetic, search the web with your permission, and learn from your feedback."),
+    ("tell me a joke", "Why do programmers prefer dark mode? Because light attracts bugs!"),
+    ("ek joke sunao", "Ek programmer ne fridge khola aur bola: 'Error 404: Khana not found!'"),
+    ("i have 5 bananas and i give 1 to my friend, how many are left?", "You have 4 bananas left (5 - 1 = 4)."),
+    ("i had 10 cars and now only 1 is left, how many did i lose?", "You lost 9 cars (10 - 1 = 9)."),
+    ("what comes before 100?", "99 comes right before 100."),
+    ("what is 20 + 10?", "20 + 10 equals 30."),
+    ("do you know who won yesterday's match?", "I don't have live match results in my local memory. If you allow me, I can search the internet for you."),
+    ("who is the current president of mars?", "There is no president of Mars. Mars is a planet with no human government."),
+    ("write a python program to add two numbers", "```python\na = 5\nb = 3\nprint(a + b)\n```"),
+    ("define a bug in software", "A software bug is an error or flaw in a program that causes it to produce an incorrect or unexpected result."),
+    ("thanks", "You're welcome! Let me know if you need anything else."),
+    ("shukriya", "Koi baat nahi! Jab bhi madad chahiye ho, pooch lena."),
+    ("bye", "Goodbye! Have a great day ahead."),
 ]
 
 
@@ -89,11 +107,6 @@ def main():
     tok = load_tokenizer_artifacts(str(PKG_DIR / "vocab_4096"))[0]
     ds = load_dataset("yahma/alpaca-cleaned", split="train", streaming=True)
     it = iter(ds)
-    try:
-        gsm_ds = load_dataset("openai/gsm8k", "main", split="train", streaming=True)
-        gsm_it = iter(gsm_ds)
-    except Exception:
-        gsm_ds, gsm_it = None, None
 
     model.train()
     t0 = time.time()
@@ -105,13 +118,6 @@ def main():
             while len(batch_x) < args.batch_size:
                 if acc_i == 0 and len(batch_x) == 0:
                     u, a = CONVO_EXAMPLES[(step - 1) % len(CONVO_EXAMPLES)]
-                elif gsm_it is not None and acc_i % 4 == 1 and len(batch_x) == 0:
-                    try:
-                        row = next(gsm_it)
-                    except StopIteration:
-                        gsm_it = iter(gsm_ds)
-                        row = next(gsm_it)
-                    u, a = row["question"].strip(), row["answer"].strip()
                 else:
                     try:
                         row = next(it)

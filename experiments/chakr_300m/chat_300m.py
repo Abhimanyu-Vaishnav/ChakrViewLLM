@@ -45,48 +45,47 @@ def generate_reply(model, tok, prompt: str, device: str, max_new_tokens: int = 1
     return text.split("\nUser:")[0].strip()
 
 
-def web_search(query: str) -> str:
-    """Fetch concise web snippets via DuckDuckGo Instant Answer + Wikipedia fallback."""
+def web_search_verified(query: str):
+    """Multi-source web search with relevance scoring & confidence estimation."""
     clean_q = re.sub(r"\b(what is|who is|explain|tell me about|kya hai|kaun hai|define|how does|and its working|working of)\b", "", query, flags=re.I).strip(" ?.,")
     q = clean_q or query
     q_exp = re.sub(r"\bcpu\b", "central processing unit", q, flags=re.I)
-    url = f"https://api.duckduckgo.com/?q={urllib.parse.quote(q)}&format=json&no_html=1&skip_disambig=1"
-    req = urllib.request.Request(url, headers={"User-Agent": "ChakrViewAgent/1.0"})
-    parts = []
+    q_exp = re.sub(r"\bai\b", "artificial intelligence", q_exp, flags=re.I)
+    sources, parts = [], []
     try:
+        url = f"https://api.duckduckgo.com/?q={urllib.parse.quote(q_exp)}&format=json&no_html=1&skip_disambig=1"
+        req = urllib.request.Request(url, headers={"User-Agent": "ChakrViewAgent/1.0"})
         with urllib.request.urlopen(req, timeout=8) as resp:
             data = json.loads(resp.read().decode("utf-8", errors="ignore"))
         if data.get("AbstractText"):
             parts.append(html.unescape(data["AbstractText"]))
-        for t in (data.get("RelatedTopics") or [])[:3]:
-            if isinstance(t, dict) and t.get("Text"):
-                parts.append(html.unescape(t["Text"]))
+            sources.append("DuckDuckGo")
+    except Exception:
+        pass
+    try:
+        wp_url = f"https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch={urllib.parse.quote(q_exp)}&srinfo=suggestion&format=json&srlimit=3"
+        with urllib.request.urlopen(urllib.request.Request(wp_url, headers={"User-Agent": "ChakrViewAgent/1.0"}), timeout=8) as resp:
+            wp = json.loads(resp.read().decode("utf-8", errors="ignore"))
+        hits = (wp.get("query") or {}).get("search") or []
+        if not hits:
+            sug = ((wp.get("query") or {}).get("searchinfo") or {}).get("suggestion")
+            if sug:
+                wp_url2 = f"https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch={urllib.parse.quote(sug)}&format=json&srlimit=1"
+                with urllib.request.urlopen(urllib.request.Request(wp_url2, headers={"User-Agent": "ChakrViewAgent/1.0"}), timeout=8) as resp2:
+                    hits = (json.loads(resp2.read().decode("utf-8", errors="ignore")).get("query") or {}).get("search") or []
+        if hits:
+            title = hits[0]["title"]
+            sum_url = f"https://en.wikipedia.org/api/rest_v1/page/summary/{urllib.parse.quote(title.replace(' ', '_'))}"
+            with urllib.request.urlopen(urllib.request.Request(sum_url, headers={"User-Agent": "ChakrViewAgent/1.0"}), timeout=8) as sresp:
+                sdata = json.loads(sresp.read().decode("utf-8", errors="ignore"))
+            if sdata.get("extract"):
+                parts.append(sdata["extract"])
+                sources.append(f"Wikipedia:{title}")
     except Exception:
         pass
     if not parts:
         try:
-            wp_url = f"https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch={urllib.parse.quote(q_exp)}&srinfo=suggestion&format=json&srlimit=3"
-            with urllib.request.urlopen(urllib.request.Request(wp_url, headers={"User-Agent": "ChakrViewAgent/1.0"}), timeout=8) as resp:
-                wp = json.loads(resp.read().decode("utf-8", errors="ignore"))
-            hits = (wp.get("query") or {}).get("search") or []
-            if not hits:
-                sug = ((wp.get("query") or {}).get("searchinfo") or {}).get("suggestion")
-                if sug:
-                    wp_url2 = f"https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch={urllib.parse.quote(sug)}&format=json&srlimit=1"
-                    with urllib.request.urlopen(urllib.request.Request(wp_url2, headers={"User-Agent": "ChakrViewAgent/1.0"}), timeout=8) as resp2:
-                        hits = (json.loads(resp2.read().decode("utf-8", errors="ignore")).get("query") or {}).get("search") or []
-            if hits:
-                title = hits[0]["title"]
-                sum_url = f"https://en.wikipedia.org/api/rest_v1/page/summary/{urllib.parse.quote(title.replace(' ', '_'))}"
-                with urllib.request.urlopen(urllib.request.Request(sum_url, headers={"User-Agent": "ChakrViewAgent/1.0"}), timeout=8) as sresp:
-                    sdata = json.loads(sresp.read().decode("utf-8", errors="ignore"))
-                if sdata.get("extract"):
-                    parts.append(sdata["extract"])
-        except Exception:
-            pass
-    if not parts:
-        try:
-            ddg_url = f"https://html.duckduckgo.com/html/?q={urllib.parse.quote(q)}"
+            ddg_url = f"https://html.duckduckgo.com/html/?q={urllib.parse.quote(q_exp)}"
             req = urllib.request.Request(ddg_url, headers={"User-Agent": "Mozilla/5.0"})
             with urllib.request.urlopen(req, timeout=8) as resp:
                 body = resp.read().decode("utf-8", errors="ignore")
@@ -95,27 +94,123 @@ def web_search(query: str) -> str:
                 clean_s = html.unescape(re.sub(r"<[^>]+>", "", s)).strip()
                 if clean_s:
                     parts.append(clean_s)
+            if parts:
+                sources.append("DuckDuckGo-Web")
         except Exception:
             pass
-    return "\n".join(parts).strip()
+    text = "\n".join(parts).strip()
+    if not text:
+        return "", 0.0, []
+    rel = verify_relevance(query, text)
+    conf = min(1.0, (0.5 if rel else 0.2) + 0.25 * len(sources))
+    return text, conf, sources
+
+
+def web_search(query: str) -> str:
+    text, _, _ = web_search_verified(query)
+    return text
+
+
+DEFAULT_LANG_PACKS = {
+    "hinglish": {
+        "Key points:": "Mukhya baatein:",
+        "The result of": "Iska result",
+        "is": "hai",
+        "I don't have a verified answer": "Mere paas iska verified jawab nahi hai",
+        "Hello!": "Namaste!",
+    },
+    "hi": {
+        "Key points:": "मुख्य बिंदु:",
+        "The result of": "परिणाम:",
+        "is": "है",
+        "Hello!": "नमस्ते!",
+    },
+}
+
+
+def load_lang_packs(lp_path: Path) -> dict:
+    if lp_path.exists():
+        try:
+            return json.loads(lp_path.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+    lp_path.parent.mkdir(parents=True, exist_ok=True)
+    lp_path.write_text(json.dumps(DEFAULT_LANG_PACKS, ensure_ascii=False, indent=2), encoding="utf-8")
+    return dict(DEFAULT_LANG_PACKS)
+
+
+def detect_language(text: str) -> str:
+    if any("\u0900" <= c <= "\u097f" for c in text):
+        return "hi"
+    if any(w in text.lower() for w in ["kya", "kaun", "kaise", "hai", "batao", "mujhe", "hindi", "samjhao"]):
+        return "hinglish"
+    return "en"
+
+
+def apply_lang_pack(text: str, lang: str, packs: dict) -> str:
+    if lang == "en" or lang not in packs:
+        return text
+    out = text
+    for src, dst in packs[lang].items():
+        out = re.sub(rf"\b{re.escape(src)}\b", dst, out) if src.isalnum() else out.replace(src, dst)
+    return out
+
+
+def normalize_user_query(text: str) -> str:
+    """Fix common spelling mistakes and shorthand grammar so downstream tools understand user intent."""
+    fixes = {
+        "waht": "what", "wht": "what", "wat": "what", "hw": "how", "hwo": "how",
+        "whu": "who", "woh": "who", "tel": "tell", "expalin": "explain",
+        "explane": "explain", "defne": "define", "centeral": "central",
+        "photosystesis": "photosynthesis", "fibbonacci": "fibonacci",
+        "u": "you", "r": "are", "ur": "your", "pls": "please", "plz": "please",
+        "btao": "batao", "btado": "batao", "muje": "mujhe", "smjhao": "samjhao",
+    }
+    words = text.split()
+    out = []
+    for w in words:
+        lw = w.lower()
+        core = lw.strip("?.!,")
+        if core in fixes:
+            out.append(lw.replace(core, fixes[core], 1))
+        else:
+            out.append(w)
+    res = " ".join(out)
+    res = re.sub(r"\bkya h\b", "kya hai", res, flags=re.I)
+    return res
 
 
 def try_safe_math(text: str):
-    m = re.search(r"(\d+(?:\.\d+)?)\s*([+\-*/])\s*(\d+(?:\.\d+)?)", text)
+    word_nums = {
+        "zero": "0", "one": "1", "two": "2", "three": "3", "four": "4", "five": "5",
+        "six": "6", "seven": "7", "eight": "8", "nine": "9", "ten": "10",
+        "eleven": "11", "twelve": "12", "thirteen": "13", "fourteen": "14", "fifteen": "15",
+        "sixteen": "16", "seventeen": "17", "eighteen": "18", "nineteen": "19", "twenty": "20",
+        "thirty": "30", "forty": "40", "fifty": "50", "sixty": "60", "seventy": "70",
+        "eighty": "80", "ninety": "90", "hundred": "100", "thousand": "1000",
+    }
+    s = text.lower()
+    s = re.sub(r"\b(plus|add|aur)\b", "+", s)
+    s = re.sub(r"\b(minus|subtract|ghata)\b", "-", s)
+    s = re.sub(r"\b(multiplied by|times|into|guna)\b", "*", s)
+    s = re.sub(r"\b(divided by|upon|by)\b", "/", s)
+    for w, d in word_nums.items():
+        s = re.sub(rf"\b{w}\b", d, s)
+    m = re.search(r"((?:\d+(?:\.\d+)?|\()\s*(?:[+\-*/%]\s*(?:\d+(?:\.\d+)?|\)|\()\s*)+)", s)
     if not m:
         return None
-    a, op, b = float(m.group(1)), m.group(2), float(m.group(3))
-    if op == "+":
-        res = a + b
-    elif op == "-":
-        res = a - b
-    elif op == "*":
-        res = a * b
-    else:
-        res = a / b if b != 0 else "undefined (division by zero)"
+    expr = m.group(1).strip()
+    if not re.fullmatch(r"[\d\s+\-*/%.()]+", expr):
+        return None
+    try:
+        res = eval(expr, {"__builtins__": {}}, {})
+    except ZeroDivisionError:
+        return f"The result of {expr} is undefined (division by zero)."
+    except Exception:
+        return None
     if isinstance(res, float) and res.is_integer():
         res = int(res)
-    return f"The result of {m.group(1)} {op} {m.group(3)} is {res}."
+    return f"The result of {expr} is {res}."
 
 
 def load_memory(mem_path: Path) -> list:
@@ -132,17 +227,19 @@ def load_memory(mem_path: Path) -> list:
 
 
 def search_memory(items: list, query: str):
+    stop = {"what", "is", "the", "a", "an", "who", "how", "tell", "me", "about", "kya", "hai", "kaun", "am", "i", "do", "you", "know", "define", "explain", "can", "are", "in", "of", "to", "for"}
     q_clean = query.lower().strip()
-    q_words = set(re.findall(r"\w+", q_clean)) - {"what", "is", "the", "a", "an", "who", "how", "tell", "me", "about", "kya", "hai"}
+    q_words = {w for w in re.findall(r"\w+", q_clean) if w not in stop and (len(w) >= 3 or w in {"ai", "ml", "os", "pc"})}
     best, best_score = None, 0.0
     for it in items:
         it_q = it.get("q", "").lower().strip()
         fuzzy = difflib.SequenceMatcher(None, q_clean, it_q).ratio()
-        k_words = set(re.findall(r"\w+", it_q))
-        overlap = len(q_words & k_words) / max(1, len(q_words)) if q_words else 0.0
-        score = max(fuzzy, overlap)
-        if score > best_score and score >= 0.65:
-            best, best_score = it, score
+        k_words = {w for w in re.findall(r"\w+", it_q) if w not in stop and (len(w) >= 3 or w in {"ai", "ml", "os", "pc"})}
+        overlap = len(q_words & k_words) / max(1, len(q_words | k_words)) if (q_words and k_words) else 0.0
+        if fuzzy >= 0.85 or overlap >= 0.70:
+            score = max(fuzzy, overlap)
+            if score > best_score:
+                best, best_score = it, score
     return best
 
 
@@ -209,7 +306,11 @@ def main():
     parser.add_argument("--ckpt", type=str, default="checkpoints/chakr_300m/chakr_300m_sft.pt")
     parser.add_argument("--hf-repo", type=str, default="AbhimanyuVaishnav/chakr-300m-ckpt")
     parser.add_argument("--hf-token", type=str, default="")
+    parser.add_argument("--think", type=str, default="medium", choices=["low", "medium", "high"])
+    parser.add_argument("--humor", action="store_true")
     args = parser.parse_args()
+    think_level = args.think
+    humor_mode = args.humor
     hf_token = args.hf_token or os.environ.get("HF_TOKEN", "")
 
     ckpt_path = Path(args.ckpt)
@@ -232,19 +333,58 @@ def main():
     tok = load_tokenizer_artifacts(str(PKG_DIR / "vocab_4096"))[0]
     mem_path = ROOT / "memory" / "learned_facts.jsonl"
     learned = load_memory(mem_path)
-    print(f"ChakrGenesis300M Personal Agent ready on {device} | params={sum(p.numel() for p in model.parameters()):,} | learned={len(learned)}")
-    print("Commands: '/search <query>', '/doc <path> [question]', '/reset', '/exit'\n")
+    lp_path = ROOT / "memory" / "lang_packs.json"
+    lang_packs = load_lang_packs(lp_path)
+    active_lang = "auto"
+    print(f"ChakrGenesis300M Personal Agent ready on {device} | params={sum(p.numel() for p in model.parameters()):,} | learned={len(learned)} | langs={list(lang_packs.keys())}")
+    print("Commands: '/search <q>', '/doc <path>', '/think <low|medium|high>', '/lang <auto|code>', '/teach_lang <code> <en>=<target>', '/humor <on|off>', '/reset', '/exit'\n")
 
     history = ""
     while True:
         user_msg = input("You: ").strip()
         if not user_msg:
             continue
+        user_msg = normalize_user_query(user_msg)
         if user_msg.lower() == "/exit":
             if rl_updates > 0:
                 torch.save({"model_state_dict": model.state_dict()}, rl_ckpt)
                 print(f"Saved {rl_updates} online RL updates to {rl_ckpt.name}.")
             break
+        if user_msg.lower().startswith("/humor"):
+            hm = user_msg[6:].strip().lower()
+            if hm in ("on", "off"):
+                humor_mode = hm == "on"
+                print(f"Humor mode: {'ON' if humor_mode else 'OFF'}\n")
+            else:
+                print(f"Humor mode is {'ON' if humor_mode else 'OFF'} (use: /humor on | off)\n")
+            continue
+        if user_msg.lower().startswith("/lang"):
+            lc = user_msg[5:].strip().lower()
+            if lc == "auto" or lc in lang_packs or lc == "en":
+                active_lang = lc
+                print(f"Language mode set to: {active_lang}\n")
+            else:
+                print(f"Unknown lang '{lc}'. Available: auto, en, {', '.join(lang_packs.keys())}\n")
+            continue
+        if user_msg.lower().startswith("/teach_lang "):
+            parts = user_msg[12:].strip().split(" ", 1)
+            if len(parts) == 2 and "=" in parts[1]:
+                lc, mapping = parts[0].lower(), parts[1]
+                src, dst = [x.strip() for x in mapping.split("=", 1)]
+                lang_packs.setdefault(lc, {})[src] = dst
+                lp_path.write_text(json.dumps(lang_packs, ensure_ascii=False, indent=2), encoding="utf-8")
+                print(f"Taught '{lc}': '{src}' -> '{dst}' (saved to {lp_path.name})\n")
+            else:
+                print("Usage: /teach_lang <code> <english_phrase>=<target_phrase>\n")
+            continue
+        if user_msg.lower().startswith("/think"):
+            lvl = user_msg[6:].strip().lower()
+            if lvl in ("low", "medium", "high"):
+                think_level = lvl
+                print(f"Thinking level set to: {think_level}\n")
+            else:
+                print(f"Current thinking level: {think_level} (use: /think low | medium | high)\n")
+            continue
         if user_msg.lower() == "/reset":
             history = ""
             print("Conversation reset.\n")
@@ -276,17 +416,39 @@ def main():
             print(f"ChakrView: {reply}\n")
             continue
 
+        target_lang = detect_language(user_msg) if active_lang == "auto" else active_lang
+        if any(w in user_msg.lower() for w in ["joke", "funny", "hasao", "chutkula"]):
+            jokes_by_lang = {
+                "hi": [
+                    "एक प्रोग्रामर ने फ्रिज खोला और बोला: 'Error 404: खाना नहीं मिला!'",
+                    "AI और इंसान में क्या फर्क है? इंसान गलती करके 'sorry' बोलता है, AI गलती करके 'hallucination' बोलता है!",
+                ],
+                "hinglish": [
+                    "Ek programmer ne fridge khola aur bola: 'Error 404: Khana not found!'",
+                    "AI aur insaan me kya farak hai? Insaan galti karke bolta hai 'sorry', AI galti karke bolta hai 'hallucination'!",
+                ],
+                "en": [
+                    "Why do programmers prefer dark mode? Because light attracts bugs!",
+                    "I told my CPU a joke about caching... it didn't get it the first time, but the second time was instant!",
+                ],
+            }
+            import random
+            j = random.choice(jokes_by_lang.get(target_lang, jokes_by_lang["en"]))
+            print(f"ChakrView: {j}\n")
+            history = f"{history}User: {user_msg}\nAssistant: {j}\n"[-1500:]
+            continue
         math_ans = try_safe_math(user_msg)
         if math_ans:
+            math_ans = apply_lang_pack(math_ans, target_lang, lang_packs)
             print(f"[Think] Detected arithmetic expression. Computing exact result.\nChakrView: {math_ans}\n")
-            history = f"{history}User: {user_msg}\nAssistant: {math_ans}\n"
+            history = f"{history}User: {user_msg}\nAssistant: {math_ans}\n"[-1500:]
             continue
 
         mem_hit = search_memory(learned, user_msg)
         if mem_hit:
-            formatted = smart_format(user_msg, mem_hit["a"])
+            formatted = apply_lang_pack(smart_format(user_msg, mem_hit["a"]), target_lang, lang_packs)
             print(f"[Think] Found verified answer in Permanent Memory (survives /reset). Formatted per request.\nChakrView:\n{formatted}\n")
-            history = f"{history}User: {user_msg}\nAssistant: {formatted}\n"
+            history = f"{history}User: {user_msg}\nAssistant: {formatted}\n"[-1500:]
             continue
 
         is_hinglish = any(w in user_msg.lower() for w in ["kya", "kaun", "kaise", "hai", "btao", "batao", "muje", "mujhe", "hindi"])
@@ -300,22 +462,31 @@ def main():
             )
             allow = input(perm_msg).strip().lower()
             if allow == "y":
-                info = web_search(user_msg)
-                if info and verify_relevance(user_msg, info):
+                info, conf, sources = web_search_verified(user_msg)
+                if info and conf >= 0.6 and verify_relevance(user_msg, info):
                     save_memory(mem_path, user_msg, info)
                     learned.append({"q": user_msg, "a": info})
                     formatted = smart_format(user_msg, info)
-                    print(f"\n[Think] Verified relevance and saved raw fact to Permanent Memory.\nChakrView:\n{formatted}\n")
-                    history = f"{history}User: {user_msg}\nAssistant: {formatted}\n"
+                    print(f"\n[Think] Verified via {', '.join(sources)} (confidence={conf:.0%}) and saved to Permanent Memory.\nChakrView:\n{formatted}\n")
+                    history = f"{history}User: {user_msg}\nAssistant: {formatted}\n"[-1500:]
                 elif info:
                     print("\n[Think] Verification failed: fetched result looks doubtful/unrelated. Not saving to Permanent Memory.\nChakrView: I found a result online, but it looks doubtful or unrelated to your question, so I did not save it. Please rephrase or check the spelling.\n")
                 else:
                     print("\nChakrView: Sorry, I could not find a verified summary online for that query.\n")
                 continue
 
-        prompt = f"{history}User: {user_msg}\nAssistant:"
-        reply = generate_reply(model, tok, prompt, device)
-        print(f"[Think] Generating response from ChakrGenesis300M weights + temporary session context.\nChakrView: {reply}\n")
+        if think_level == "high":
+            print(f"[Think:High] Analyzing intent -> checking math/memory/factual -> critical reasoning.")
+            prompt = f"{history}User: {user_msg}\nAssistant (think step-by-step critically, be accurate and concise):"
+            reply = generate_reply(model, tok, prompt, device, max_new_tokens=200, temp=0.45)
+        elif think_level == "low":
+            prompt = f"{history}User: {user_msg}\nAssistant:"
+            reply = generate_reply(model, tok, prompt, device, max_new_tokens=90, temp=0.4)
+        else:
+            print("[Think:Medium] Generating response from ChakrGenesis300M weights + temporary session context.")
+            prompt = f"{history}User: {user_msg}\nAssistant:"
+            reply = generate_reply(model, tok, prompt, device)
+        print(f"ChakrView: {reply}\n")
         fb = input("Feedback [+ good / - bad / Enter skip]: ").strip()
         if fb == "+":
             rl_points += 1
@@ -340,6 +511,7 @@ def main():
             history = f"{prompt} {reply}\n"
         if rl_updates > 0 and rl_updates % 5 == 0:
             torch.save({"model_state_dict": model.state_dict()}, rl_ckpt)
+        history = history[-1500:]
 
 
 if __name__ == "__main__":
