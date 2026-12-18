@@ -369,7 +369,7 @@ def main():
     lang_packs = load_lang_packs(lp_path)
     active_lang = "auto"
     print(f"ChakrGenesis300M Personal Agent ready on {device} | params={sum(p.numel() for p in model.parameters()):,} | learned={len(learned)} | user={active_user} | langs={list(lang_packs.keys())}")
-    print("Commands: '/search <q>', '/doc <path>', '/write <path> <text>', '/summarize <text>', '/user <name>', '/think <low|med|high>', '/lang <auto|code>', '/humor <on|off>', '/reset', '/exit'\n")
+    print("Commands: '/search <q>', '/doc <path>', '/write <path> <text>', '/summarize <text>', '/run_py <code>', '/user <name>', '/think <low|med|high>', '/lang <auto|code>', '/humor <on|off>', '/reset', '/exit'\n")
 
     history = ""
     while True:
@@ -435,6 +435,16 @@ def main():
                 print("ChakrView: Web search cancelled.\n")
             continue
 
+        if user_msg.lower().startswith("/run_py "):
+            code = user_msg[8:].strip()
+            import subprocess
+            try:
+                res = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=5)
+                out = (res.stdout or "") + (res.stderr or "")
+                print(f"[Think] Executed Python snippet (exit={res.returncode}).\nChakrView:\n{out.strip() or '(no output)'}\n")
+            except subprocess.TimeoutExpired:
+                print("ChakrView: Python execution timed out (5s limit).\n")
+            continue
         if user_msg.lower().startswith("/user "):
             uname = re.sub(r"[^a-zA-Z0-9_-]", "", user_msg[6:].strip()) or "default"
             active_user = uname
