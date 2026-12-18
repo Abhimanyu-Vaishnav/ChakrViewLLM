@@ -435,6 +435,23 @@ def main():
                 print("ChakrView: Web search cancelled.\n")
             continue
 
+        if user_msg.lower().startswith("/edit_py "):
+            parts = user_msg[9:].strip().split(" ", 1)
+            if len(parts) == 2 and "=>" in parts[1]:
+                epath = Path(parts[0])
+                old_s, new_s = [x.strip() for x in parts[1].split("=>", 1)]
+                if epath.exists():
+                    txt = epath.read_text(encoding="utf-8", errors="ignore")
+                    if old_s in txt:
+                        epath.write_text(txt.replace(old_s, new_s, 1), encoding="utf-8")
+                        print(f"ChakrView: Updated {epath} ('{old_s}' -> '{new_s}').\n")
+                    else:
+                        print(f"ChakrView: Target snippet not found in {epath}.\n")
+                else:
+                    print(f"ChakrView: File not found: {epath}\n")
+            else:
+                print("Usage: /edit_py <path> <old_text> => <new_text>\n")
+            continue
         if user_msg.lower().startswith("/run_py "):
             code = user_msg[8:].strip()
             import subprocess
