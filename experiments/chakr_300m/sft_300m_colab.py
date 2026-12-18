@@ -62,6 +62,26 @@ def _encode_pair(tok, user_msg: str, assistant_msg: str, seq_len: int):
 
 
 def _extract_pair(row):
+    msgs = row.get("messages")
+    if isinstance(msgs, list) and len(msgs) >= 2:
+        conv_lines = []
+        last_assistant = ""
+        for m in msgs[:6]:
+            role = (m.get("role") or "").lower()
+            content = (m.get("content") or "").strip()
+            if not content:
+                continue
+            if role == "user":
+                conv_lines.append(f"User: {content}")
+            elif role == "assistant":
+                last_assistant = content
+                conv_lines.append(f"Assistant: {content}")
+        if last_assistant and len(conv_lines) >= 2:
+            if conv_lines[-1].startswith("Assistant:"):
+                prompt_ctx = "\n".join(conv_lines[:-1])
+                if prompt_ctx.startswith("User: "):
+                    prompt_ctx = prompt_ctx[6:]
+                return prompt_ctx, last_assistant
     inst = (row.get("instruction") or "").strip()
     inp = (row.get("input") or "").strip()
     out = (row.get("output") or "").strip()
@@ -105,7 +125,7 @@ def main():
 
     from datasets import load_dataset
     tok = load_tokenizer_artifacts(str(PKG_DIR / "vocab_4096"))[0]
-    ds = load_dataset("yahma/alpaca-cleaned", split="train", streaming=True)
+    ds = load_dataset("HuggingFaceH4/ultrachat_200k", split="train_sft", streaming=True)
     it = iter(ds)
 
     model.train()
