@@ -156,6 +156,35 @@ def apply_lang_pack(text: str, lang: str, packs: dict) -> str:
     return out
 
 
+def extract_summary_extractive(text: str, max_sents: int = 5) -> str:
+    """Summarize pasted text or file content directly from its own sentences (zero hallucination)."""
+    sents = [s.strip() for s in re.split(r"(?<=[.!?])\s+", text.replace("\n", " ")) if len(s.strip()) > 20]
+    if not sents:
+        lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+        return "\n".join(f"- {ln}" for ln in lines[:max_sents]) if lines else text[:400]
+    if len(sents) <= max_sents:
+        return "\n".join(f"- {s}" for s in sents)
+    step = max(1, len(sents) // max_sents)
+    picked = sents[::step][:max_sents]
+    return "\n".join(f"- {s}" for s in picked)
+
+
+def read_any_file(fpath: Path) -> str:
+    """Read text, code, PDF (if pypdf installed), or binary/PSD metadata."""
+    ext = fpath.suffix.lower()
+    if ext == ".pdf":
+        try:
+            import pypdf
+            reader = pypdf.PdfReader(str(fpath))
+            return "\n".join((p.extract_text() or "") for p in reader.pages[:10]).strip()
+        except Exception:
+            return f"[PDF File: {fpath.name}, size={fpath.stat().st_size} bytes. Install 'pypdf' for full text extraction.]"
+    raw = fpath.read_bytes()
+    if b"\x00" in raw[:512]:
+        return f"[Binary File: {fpath.name} ({ext or 'unknown'}), size={len(raw):,} bytes]"
+    return raw.decode("utf-8", errors="ignore")
+
+
 def normalize_user_query(text: str) -> str:
     """Fix common spelling mistakes and shorthand grammar so downstream tools understand user intent."""
     fixes = {
@@ -333,11 +362,14 @@ def main():
     tok = load_tokenizer_artifacts(str(PKG_DIR / "vocab_4096"))[0]
     mem_path = ROOT / "memory" / "learned_facts.jsonl"
     learned = load_memory(mem_path)
+    active_user = "default"
+    user_mem_path = ROOT / "memory" / "users" / f"{active_user}.jsonl"
+    user_learned = load_memory(user_mem_path)
     lp_path = ROOT / "memory" / "lang_packs.json"
     lang_packs = load_lang_packs(lp_path)
     active_lang = "auto"
-    print(f"ChakrGenesis300M Personal Agent ready on {device} | params={sum(p.numel() for p in model.parameters()):,} | learned={len(learned)} | langs={list(lang_packs.keys())}")
-    print("Commands: '/search <q>', '/doc <path>', '/think <low|medium|high>', '/lang <auto|code>', '/teach_lang <code> <en>=<target>', '/humor <on|off>', '/reset', '/exit'\n")
+    print(f"ChakrGenesis300M Personal Agent ready on {device} | params={sum(p.numel() for p in model.parameters()):,} | learned={len(learned)} | user={active_user} | langs={list(lang_packs.keys())}")
+    print("Commands: '/search <q>', '/doc <path>', '/write <path> <text>', '/summarize <text>', '/user <name>', '/think <low|med|high>', '/lang <auto|code>', '/humor <on|off>', '/reset', '/exit'\n")
 
     history = ""
     while True:
@@ -403,17 +435,41 @@ def main():
                 print("ChakrView: Web search cancelled.\n")
             continue
 
+        if user_msg.lower().startswith("/user "):
+            uname = re.sub(r"[^a-zA-Z0-9_-]", "", user_msg[6:].strip()) or "default"
+            active_user = uname
+            user_mem_path = ROOT / "memory" / "users" / f"{active_user}.jsonl"
+            user_learned = load_memory(user_mem_path)
+            print(f"Switched user profile to '{active_user}' ({len(user_learned)} user memories).\n")
+            continue
+        if user_msg.lower().startswith("/write "):
+            parts = user_msg[7:].strip().split(" ", 1)
+            if len(parts) == 2:
+                wpath = Path(parts[0])
+                wpath.parent.mkdir(parents=True, exist_ok=True)
+                wpath.write_text(parts[1], encoding="utf-8")
+                print(f"ChakrView: Written {len(parts[1])} chars to {wpath}\n")
+            else:
+                print("Usage: /write <path> <content>\n")
+            continue
+        if user_msg.lower().startswith("/summarize "):
+            raw_txt = user_msg[11:].strip()
+            summary = extract_summary_extractive(raw_txt)
+            save_memory(user_mem_path, f"summary: {raw_txt[:60]}", summary)
+            user_learned.append({"q": f"summary: {raw_txt[:60]}", "a": summary})
+            print(f"[Think] Summarized & saved to '{active_user}' user memory.\nChakrView:\n{summary}\n")
+            continue
         if user_msg.lower().startswith("/doc "):
             parts = user_msg[5:].strip().split(" ", 1)
             fpath = Path(parts[0])
-            question = parts[1] if len(parts) > 1 else "Summarize this document."
             if not fpath.exists():
                 print(f"ChakrView: File not found: {fpath}\n")
                 continue
-            doc_text = fpath.read_text(encoding="utf-8", errors="ignore")[:1200]
-            prompt = f"User: Document content:\n{doc_text}\n\n{question}\nAssistant:"
-            reply = generate_reply(model, tok, prompt, device)
-            print(f"ChakrView: {reply}\n")
+            doc_text = read_any_file(fpath)
+            summary = extract_summary_extractive(doc_text)
+            save_memory(user_mem_path, f"file: {fpath.name}", summary)
+            user_learned.append({"q": f"file: {fpath.name}", "a": summary})
+            print(f"[Think] Analyzed {fpath.name} ({len(doc_text)} chars) & saved summary to '{active_user}' memory.\nChakrView:\n{summary}\n")
             continue
 
         target_lang = detect_language(user_msg) if active_lang == "auto" else active_lang
@@ -444,7 +500,7 @@ def main():
             history = f"{history}User: {user_msg}\nAssistant: {math_ans}\n"[-1500:]
             continue
 
-        mem_hit = search_memory(learned, user_msg)
+        mem_hit = search_memory(user_learned, user_msg) or search_memory(learned, user_msg)
         if mem_hit:
             formatted = apply_lang_pack(smart_format(user_msg, mem_hit["a"]), target_lang, lang_packs)
             print(f"[Think] Found verified answer in Permanent Memory (survives /reset). Formatted per request.\nChakrView:\n{formatted}\n")
