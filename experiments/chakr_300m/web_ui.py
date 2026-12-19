@@ -517,6 +517,59 @@ HTML_PAGE = r"""<!doctype html>
   #fileChip button:hover { color: var(--danger); }
 
   /* Floating Pill Composer */
+  .pending-row {
+    display: none;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-bottom: 4px;
+  }
+  .pending-row.show { display: flex; }
+  .att-card {
+    position: relative;
+    width: 152px;
+    min-height: 76px;
+    border-radius: 13px;
+    border: 1px solid var(--border);
+    background: var(--panel-alt);
+    padding: 10px 10px 8px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 6px;
+    animation: fadeIn .18s ease;
+  }
+  .att-card .att-x {
+    position: absolute;
+    top: -7px;
+    right: -7px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--text);
+    font-size: 12px;
+    line-height: 1;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .att-card .att-x:hover { color: var(--danger); border-color: var(--danger); }
+  .att-status {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 11.5px; color: var(--muted); font-weight: 600;
+  }
+  .att-spin {
+    width: 13px; height: 13px; border-radius: 50%;
+    border: 2px solid var(--border); border-top-color: var(--accent);
+    animation: spin .75s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .att-name {
+    font-size: 11.5px; color: var(--text); font-weight: 600;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
   .composer {
     background: var(--panel);
     border: 1px solid var(--border);
@@ -739,6 +792,7 @@ HTML_PAGE = r"""<!doctype html>
     </div>
 
     <div class="composer">
+      <div class="pending-row" id="pendingRow"></div>
       <textarea id="q" rows="1" placeholder="Ask ChakrView in English, Hindi or Hinglish..."></textarea>
       <div class="comp-bar">
         <div class="comp-left">
@@ -1302,31 +1356,33 @@ async function setThink(level) {
   });
 }
 
+let pendingFile = null; // { name, size, b64, ready }
+
+function renderPending() {
+  const row = document.getElementById('pendingRow');
+  if (!pendingFile) { row.classList.remove('show'); row.innerHTML = ''; return; }
+  row.classList.add('show');
+  const icon = /\.(png|jpg|jpeg|webp)$/i.test(pendingFile.name) ? '🖼' : (/\.pdf$/i.test(pendingFile.name) ? '📄' : '💻');
+  const st = pendingFile.ready
+    ? `<div class="att-status" style="color:var(--ok)">✓ Ready</div>`
+    : `<div class="att-status"><span class="att-spin"></span> Uploading</div>`;
+  row.innerHTML = `<div class="att-card"><button type="button" class="att-x" onclick="removePending()" title="Remove">×</button>${st}<div class="att-name" title="${escHtml(pendingFile.name)}">${icon} ${escHtml(pendingFile.name)}</div></div>`;
+}
+function removePending() {
+  pendingFile = null;
+  renderPending();
+}
 function handleFileObj(f) {
-  if (!f || isBusy) return;
+  if (!f) return;
+  pendingFile = { name: f.name, size: f.size, b64: '', ready: false };
+  renderPending();
   const reader = new FileReader();
-  reader.onload = async () => {
-    const b64 = (reader.result || '').split(',')[1] || '';
-    const label = `📎 Attached: ${f.name} (${(f.size / 1024).toFixed(1)} KB)`;
-    addMsg('user', label, '', '', null, false);
-    pushMsg('user', label, '', '', null);
-    setBusy(true);
-    const typing = addThinking();
-    try {
-      const d = await (await fetch('/api/file', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: f.name, b64 })
-      })).json();
-      typing.remove();
-      showFileChip(d.file_name || f.name);
-      addMsg('bot', d.reply, d.tag, 'summarize this', d.meta, true);
-      pushMsg('bot', d.reply, d.tag, 'summarize this', d.meta);
-    } catch (e) {
-      typing.remove();
-      addMsg('bot', 'Failed to upload/analyze file.', 'File Tool', '', null, false);
-    }
-    setBusy(false);
+  reader.onload = () => {
+    if (!pendingFile || pendingFile.name !== f.name) return;
+    pendingFile.b64 = (reader.result || '').split(',')[1] || '';
+    pendingFile.ready = true;
+    renderPending();
+    qEl.focus();
   };
   reader.readAsDataURL(f);
 }
@@ -1354,27 +1410,50 @@ function quick(text) {
 
 async function send() {
   if (isBusy) return;
-  const q = qEl.value.trim();
-  if (!q) return;
-  addMsg('user', q, '', '', null, false);
-  pushMsg('user', q, '', '', null);
+  const qRaw = qEl.value.trim();
+  const hasFile = Boolean(pendingFile && pendingFile.ready);
+  if (!qRaw && !hasFile) return;
+  if (pendingFile && !pendingFile.ready) return;
+
+  const q = qRaw || 'summarize this';
+  const userLabel = hasFile ? `📎 ${pendingFile.name}\n${q}` : q;
+  addMsg('user', userLabel, '', '', null, false);
+  pushMsg('user', userLabel, '', '', null);
   qEl.value = '';
   qEl.style.height = 'auto';
   setBusy(true);
   const typing = addThinking();
   curAbort = new AbortController();
+
   try {
-    const d = await (await fetch('/api/chat', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ q }),
-      signal: curAbort.signal
-    })).json();
-    typing.remove();
-    if (q.toLowerCase() === '/reset') showFileChip('');
-    addMsg('bot', d.reply, d.tag, q, d.meta, true);
-    pushMsg('bot', d.reply, d.tag, q, d.meta);
-    loadStatus();
+    if (hasFile) {
+      const f = pendingFile;
+      pendingFile = null;
+      renderPending();
+      const d = await (await fetch('/api/file', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: f.name, b64: f.b64, question: q }),
+        signal: curAbort.signal
+      })).json();
+      typing.remove();
+      showFileChip(d.file_name || f.name);
+      addMsg('bot', d.reply, d.tag, q, d.meta, true);
+      pushMsg('bot', d.reply, d.tag, q, d.meta);
+      loadStatus();
+    } else {
+      const d = await (await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ q }),
+        signal: curAbort.signal
+      })).json();
+      typing.remove();
+      if (q.toLowerCase() === '/reset') showFileChip('');
+      addMsg('bot', d.reply, d.tag, q, d.meta, true);
+      pushMsg('bot', d.reply, d.tag, q, d.meta);
+      loadStatus();
+    }
   } catch (e) {
     typing.remove();
     if (e.name === 'AbortError') addMsg('bot', 'Generation stopped by user.', 'System', '', null, false);
@@ -1756,7 +1835,9 @@ class WebHandler(BaseHTTPRequestHandler):
             clear_active_file()
             return self._send_json({"ok": True})
         if self.path == "/api/file":
+            t0 = time.perf_counter()
             fname = data.get("name", "file")
+            question = (data.get("question") or "").strip()
             ext = Path(fname).suffix.lower()
             raw = base64.b64decode(data.get("b64", "")) if data.get("b64") else data.get("content", "").encode("utf-8", errors="ignore")
             pages = 0
@@ -1792,19 +1873,30 @@ class WebHandler(BaseHTTPRequestHandler):
                 content = raw.decode("utf-8", errors="ignore")
             STATE["file_ctx"], STATE["file_name"] = content, fname
             persist_active_file(fname, content)
-            summary = extract_summary_extractive(content, max_sents=7)
+            if question:
+                reply, fsteps, conf = file_insight(question, content, fname)
+            else:
+                reply = extract_summary_extractive(content, max_sents=7)
+                fsteps, conf = ["Extracted clean summary (zero hallucination)"], (92 if used_ocr else 94)
+            elapsed = max(1e-4, time.perf_counter() - t0)
+            toks = len(STATE["tok"].encode(reply)) if STATE.get("tok") else len(reply.split())
             mode = "Offline OCR" if used_ocr else "Direct text extraction"
             steps = [
                 f"Decoded {fname} ({len(content):,} chars" + (f", {pages} pages" if pages else "") + ")",
                 f"Extraction mode: {mode}",
                 "Saved to persistent active file context",
-                "Extracted clean summary (zero hallucination)",
-            ]
+            ] + fsteps
             return self._send_json({
-                "reply": summary,
+                "reply": reply,
                 "file_name": fname,
-                "tag": f"File Analyzed • {fname}" + (" (OCR)" if used_ocr else ""),
-                "meta": {"steps": steps, "confidence": 92 if used_ocr else 94},
+                "tag": f"File Insight • {fname}" + (" (OCR)" if used_ocr else ""),
+                "meta": {
+                    "steps": steps,
+                    "confidence": conf,
+                    "tokens": toks,
+                    "elapsed_ms": round(elapsed * 1000, 1),
+                    "tps": round(toks / elapsed, 1),
+                },
             })
         if self.path == "/api/chat":
             if is_rate_limited(self.client_address[0]):
