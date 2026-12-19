@@ -12,6 +12,7 @@ Features:
 import base64
 import io
 import json
+import os
 import random
 import re
 import subprocess
@@ -46,6 +47,24 @@ from chat_300m import (
     verify_relevance,
     web_search_verified,
 )
+
+PUBLIC_MODE = os.environ.get("PUBLIC_MODE", "0") == "1"
+RATE_LOG = {}  # ip -> [timestamps]
+RATE_LIMIT_PER_MIN = 30
+
+
+def is_rate_limited(ip: str) -> bool:
+    if not PUBLIC_MODE:
+        return False
+    now = time.time()
+    hits = [t for t in RATE_LOG.get(ip, []) if now - t < 60]
+    if len(hits) >= RATE_LIMIT_PER_MIN:
+        RATE_LOG[ip] = hits
+        return True
+    hits.append(now)
+    RATE_LOG[ip] = hits
+    return False
+
 
 ACTIVE_FILE_PATH = ROOT / "memory" / "active_file.json"
 
@@ -744,6 +763,9 @@ HTML_PAGE = r"""<!doctype html>
           <button id="sendBtn" onclick="send()" title="Send">↑</button>
         </div>
       </div>
+    </div>
+    <div style="text-align:center;font-size:11px;color:var(--muted);margin-top:6px;opacity:.85">
+      ChakrView Alpha • Feedback is queued anonymously for offline model improvement.
     </div>
   </main>
 </div>
@@ -1581,6 +1603,8 @@ def handle_query(raw_q: str):
         return f"Thinking level set to: {STATE['think']}", "Think Mode", {"steps": [f"Updated reasoning depth to {STATE['think']}"], "confidence": 100}
 
     if low.startswith("/run_py "):
+        if PUBLIC_MODE:
+            return "Python execution (/run_py) is disabled in public mode for security.", "Security Guard", {"steps": steps + ["Blocked /run_py (PUBLIC_MODE=1)"], "confidence": 100}
         try:
             res = subprocess.run([sys.executable, "-c", q[8:].strip()], capture_output=True, text=True, timeout=5)
             out = ((res.stdout or "") + (res.stderr or "")).strip() or "(no output)"
@@ -1719,6 +1743,8 @@ class WebHandler(BaseHTTPRequestHandler):
         n = int(self.headers.get("Content-Length", 0))
         data = json.loads(self.rfile.read(n).decode("utf-8") or "{}")
         if self.path == "/api/feedback":
+            if is_rate_limited(self.client_address[0]):
+                return self._send_json({"ok": False, "error": "rate_limited"}, 429)
             q, a = data.get("q", "").strip(), data.get("a", "").strip()
             if data.get("rating") == "+" and len(a) >= 4:
                 save_memory(STATE["fb_path"], q, a)
@@ -1781,6 +1807,8 @@ class WebHandler(BaseHTTPRequestHandler):
                 "meta": {"steps": steps, "confidence": 92 if used_ocr else 94},
             })
         if self.path == "/api/chat":
+            if is_rate_limited(self.client_address[0]):
+                return self._send_json({"reply": "Too many requests. Please wait a minute.", "tag": "Rate Limit", "meta": {"steps": ["Exceeded 30 req/min"], "confidence": 100}}, 429)
             t0 = time.perf_counter()
             reply, tag, meta = handle_query(data.get("q", ""))
             elapsed = max(1e-4, time.perf_counter() - t0)
@@ -1798,15 +1826,17 @@ def main():
     STATE["lang_packs"] = load_lang_packs(ROOT / "memory" / "lang_packs.json")
     restore_active_file()
     STATE["available_models"] = discover_models()
-    default_ckpt = "checkpoints/chakr_300m/chakr_300m_sft.pt"
+    default_ckpt = "checkpoints/chakr_300m/chakr_300m_int8.pt" if (PUBLIC_MODE or not torch.cuda.is_available()) else "checkpoints/chakr_300m/chakr_300m_sft.pt"
     if default_ckpt not in STATE["available_models"] and STATE["available_models"]:
         default_ckpt = STATE["available_models"][0]
+    host = "0.0.0.0" if PUBLIC_MODE else "127.0.0.1"
+    port = int(os.environ.get("PORT", "7860"))
     ok, msg = load_selected_model(default_ckpt)
     print(msg)
     if STATE["file_name"]:
         print(f"Restored active file context: {STATE['file_name']} ({len(STATE['file_ctx']):,} chars)")
-    print("ChakrView Studio running at http://127.0.0.1:7860")
-    HTTPServer(("127.0.0.1", 7860), WebHandler).serve_forever()
+    print(f"ChakrView Studio running at http://{host}:{port} (PUBLIC_MODE={int(PUBLIC_MODE)})")
+    HTTPServer((host, port), WebHandler).serve_forever()
 
 
 if __name__ == "__main__":
