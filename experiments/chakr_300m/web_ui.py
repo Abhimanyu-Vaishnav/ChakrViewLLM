@@ -3,6 +3,7 @@ import json
 import random
 import subprocess
 import sys
+import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
@@ -76,8 +77,18 @@ HTML_PAGE = """<!doctype html>
   .icon-btn:hover{border-color:var(--accent);color:var(--accent2);transform:translateY(-1px)}
   .new-btn{background:var(--user-bg);color:#fff;border:none;border-radius:10px;padding:10px;font-weight:600;cursor:pointer;box-shadow:var(--shadow)}
   #histList{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:6px}
-  .h-item{padding:9px 10px;border-radius:8px;font-size:13px;cursor:pointer;border:1px solid transparent;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text)}
+  .h-item{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:8px 10px;border-radius:9px;font-size:13px;cursor:pointer;border:1px solid transparent;color:var(--text);transition:all .15s}
+  .h-item span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .h-del{background:none;border:none;color:var(--muted);cursor:pointer;font-size:14px;padding:0 4px;border-radius:5px;opacity:.6;transition:all .15s}
+  .h-del:hover{opacity:1;color:#c0392b;background:rgba(192,57,43,.1)}
   .h-item:hover,.h-item.active{background:var(--accent-soft);border-color:var(--border)}
+  ::-webkit-scrollbar{width:6px;height:6px}
+  ::-webkit-scrollbar-track{background:transparent}
+  ::-webkit-scrollbar-thumb{background:var(--border);border-radius:999px}
+  ::-webkit-scrollbar-thumb:hover{background:var(--accent)}
+  .stats{font-size:11px;color:var(--muted);margin-top:6px;display:flex;gap:10px;flex-wrap:wrap;opacity:.9}
+  .cursor::after{content:'▍';color:var(--accent);animation:blink .7s infinite;margin-left:1px}
+  @keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
   .shell{flex:1;display:flex;flex-direction:column;overflow:hidden}
   header{display:flex;align-items:center;justify-content:space-between;padding:12px 20px;border-bottom:1px solid var(--border);background:var(--panel);gap:10px;flex-wrap:wrap}
   .brand{display:flex;align-items:center;gap:10px}
@@ -160,8 +171,19 @@ function renderSidebar(){
   hList.innerHTML='';
   sessions.forEach(s=>{
     const d=document.createElement('div'); d.className='h-item'+(s.id===curId?' active':'');
-    d.textContent=s.title||'New Chat'; d.onclick=()=>openChat(s.id); hList.appendChild(d);
+    const lbl=document.createElement('span'); lbl.textContent=s.title||'New Chat'; lbl.onclick=()=>openChat(s.id);
+    const del=document.createElement('button'); del.className='h-del'; del.textContent='×'; del.title='Delete chat';
+    del.onclick=(e)=>{e.stopPropagation(); deleteChat(s.id);};
+    d.appendChild(lbl); d.appendChild(del); hList.appendChild(d);
   });
+}
+function deleteChat(id){
+  sessions=sessions.filter(s=>s.id!==id);
+  if(curId===id){
+    if(sessions.length) openChat(sessions[0].id);
+    else {curId=null; saveSessions(); newChat(); return;}
+  }
+  saveSessions();
 }
 function newChat(){
   const id=Date.now().toString();
@@ -218,9 +240,19 @@ function addMsg(cls,text,tag,origQ,meta,animate=true){
   }
   const body=document.createElement('div'); div.appendChild(body);
   if(animate && cls==='bot'){
-    let i=0; const speed=text.length>220?6:14;
-    const timer=setInterval(()=>{body.textContent+=text.slice(i,i+2); i+=2; log.scrollTop=log.scrollHeight; if(i>=text.length) clearInterval(timer);},speed);
+    body.classList.add('cursor');
+    let i=0; const chunk=text.length>240?4:2; const speed=text.length>240?10:18;
+    const timer=setInterval(()=>{
+      body.textContent+=text.slice(i,i+chunk); i+=chunk;
+      log.scrollTop=log.scrollHeight;
+      if(i>=text.length){clearInterval(timer); body.classList.remove('cursor');}
+    },speed);
   } else {body.textContent=text;}
+  if(cls==='bot' && meta && meta.tokens!==undefined){
+    const st=document.createElement('div'); st.className='stats';
+    st.textContent=`⚡ ${meta.tokens} tokens • ${meta.tps} tok/s • ${meta.elapsed_ms} ms`;
+    div.appendChild(st);
+  }
   if(cls==='bot' && meta && meta.steps && meta.steps.length){
     const det=document.createElement('details'); det.className='reason';
     const sum=document.createElement('summary'); sum.textContent=`How I reached this answer (${meta.steps.length} steps)`;
@@ -431,7 +463,13 @@ class WebHandler(BaseHTTPRequestHandler):
             STATE["learned"].append({"q": f"file: {fname}", "a": summary})
             return self._send_json({"reply": summary, "tag": f"File Analyzed • {fname}", "meta": {"steps": [f"Loaded {fname} ({len(content)} chars) into active follow-up context", "Extracted key sentences without hallucination"], "confidence": 94}})
         if self.path == "/api/chat":
+            t0 = time.perf_counter()
             reply, tag, meta = handle_query(data.get("q", ""))
+            elapsed = max(1e-4, time.perf_counter() - t0)
+            toks = len(STATE["tok"].encode(reply)) if STATE.get("tok") else len(reply.split())
+            meta["tokens"] = toks
+            meta["elapsed_ms"] = round(elapsed * 1000, 1)
+            meta["tps"] = round(toks / elapsed, 1)
             return self._send_json({"reply": reply, "tag": tag, "meta": meta})
         self._send_json({"error": "not found"}, 404)
 
