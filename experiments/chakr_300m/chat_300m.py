@@ -185,6 +185,40 @@ def read_any_file(fpath: Path) -> str:
     return raw.decode("utf-8", errors="ignore")
 
 
+def auto_route_tool(text: str) -> str:
+    """Automatically map clear natural-language intents to slash commands."""
+    t = text.strip()
+    if t.startswith("/"):
+        return t
+    low = t.lower()
+    if low in ("exit", "quit", "bye exit"):
+        return "/exit"
+    if low in ("reset", "reset chat", "clear chat", "clear history"):
+        return "/reset"
+    m = re.match(r"^(?:turn\s+)?humor\s+(on|off)$", low)
+    if m:
+        return f"/humor {m.group(1)}"
+    m = re.match(r"^(?:set\s+)?think(?:ing)?(?:\s+level)?(?:\s+to)?\s+(low|medium|high)$", low)
+    if m:
+        return f"/think {m.group(1)}"
+    m = re.match(r"^(?:switch\s+)?user(?:\s+to)?\s+([a-zA-Z0-9_-]+)$", t, flags=re.I)
+    if m:
+        return f"/user {m.group(1)}"
+    m = re.match(r"^(?:search|google|find online)\s+(.+)$", t, flags=re.I)
+    if m:
+        return f"/search {m.group(1).strip()}"
+    m = re.match(r"^(?:summarize|summary of)(?:\s+this)?\s*[:\-]?\s+(.+)$", t, flags=re.I)
+    if m:
+        return f"/summarize {m.group(1).strip()}"
+    m = re.match(r"^(?:run python|run py|execute python)\s+(.+)$", t, flags=re.I)
+    if m:
+        return f"/run_py {m.group(1).strip()}"
+    m = re.match(r"^(?:read|open|analyze)\s+([\w./\\-]+\.\w+)$", t, flags=re.I)
+    if m:
+        return f"/doc {m.group(1).strip()}"
+    return t
+
+
 def normalize_user_query(text: str) -> str:
     """Fix common spelling mistakes and shorthand grammar so downstream tools understand user intent."""
     fixes = {
@@ -377,6 +411,10 @@ def main():
         if not user_msg:
             continue
         user_msg = normalize_user_query(user_msg)
+        routed = auto_route_tool(user_msg)
+        if routed != user_msg:
+            print(f"[Think] Auto-selected tool: {routed.split()[0]}")
+            user_msg = routed
         if user_msg.lower() == "/exit":
             if rl_updates > 0:
                 torch.save({"model_state_dict": model.state_dict()}, rl_ckpt)
