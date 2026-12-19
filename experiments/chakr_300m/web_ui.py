@@ -426,7 +426,20 @@ HTML_PAGE = r"""<!doctype html>
     display: flex; justify-content: space-between;
   }
   .cmd-item:hover { background: var(--accent-soft); color: var(--accent); }
-  .mic-btn.listening { border-color: var(--danger); color: var(--danger); animation: pulse 1.2s infinite; }
+  .mic-btn.listening { border-color: var(--danger); color: var(--danger); background: rgba(220,38,38,.1); animation: pulse 1.2s infinite; }
+  .voice-wave {
+    display: none; align-items: center; gap: 4px; padding: 6px 10px;
+    border-radius: 10px; background: var(--accent-soft); border: 1px solid var(--border);
+    font-size: 12px; font-weight: 600; color: var(--accent);
+  }
+  .voice-wave.show { display: flex; }
+  .vw-bar {
+    width: 3px; height: 12px; border-radius: 99px; background: var(--accent);
+    animation: vw 0.9s infinite ease-in-out;
+  }
+  .vw-bar:nth-child(2){animation-delay:.12s}.vw-bar:nth-child(3){animation-delay:.24s}
+  .vw-bar:nth-child(4){animation-delay:.36s}.vw-bar:nth-child(5){animation-delay:.48s}
+  @keyframes vw{0%,100%{transform:scaleY(.35);opacity:.5}50%{transform:scaleY(1.2);opacity:1}}
 
   .meta-top {
     display: flex;
@@ -793,6 +806,10 @@ HTML_PAGE = r"""<!doctype html>
 
     <div class="composer">
       <div class="pending-row" id="pendingRow"></div>
+      <div class="voice-wave" id="voiceWave">
+        <span class="vw-bar"></span><span class="vw-bar"></span><span class="vw-bar"></span><span class="vw-bar"></span><span class="vw-bar"></span>
+        <span id="voiceTxt" style="margin-left:6px">Listening... speak now</span>
+      </div>
       <textarea id="q" rows="1" placeholder="Ask ChakrView in English, Hindi or Hinglish..."></textarea>
       <div class="comp-bar">
         <div class="comp-left">
@@ -1094,18 +1111,50 @@ window.addEventListener('drop', (e) => {
   const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
   if (f) handleFileObj(f);
 });
-// Browser Voice Input (Web Speech API)
+// Browser Voice Input (Web Speech API with live waveform + auto-send)
 let rec = null;
 function toggleMic() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const mb = document.getElementById('micBtn');
-  if (!SR) { addMsg('bot', 'Voice input is not supported in this browser.', 'Voice', '', null, false); return; }
-  if (rec) { rec.stop(); rec = null; mb.classList.remove('listening'); return; }
-  rec = new SR(); rec.lang = 'en-IN'; rec.interimResults = false;
+  const vw = document.getElementById('voiceWave');
+  const vt = document.getElementById('voiceTxt');
+  if (!SR) { addMsg('bot', 'Voice input is not supported in this browser. Try Chrome or Edge.', 'Voice', '', null, false); return; }
+  if (rec) { rec.stop(); return; }
+  rec = new SR();
+  rec.lang = 'en-IN';
+  rec.interimResults = true;
+  rec.continuous = false;
+  let finalText = '';
   mb.classList.add('listening');
-  rec.onresult = (e) => { qEl.value = (qEl.value + ' ' + e.results[0][0].transcript).trim(); qEl.focus(); };
-  rec.onend = () => { rec = null; mb.classList.remove('listening'); };
+  vw.classList.add('show');
+  vt.textContent = 'Listening... speak now';
+  rec.onresult = (e) => {
+    let interim = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const tr = e.results[i][0].transcript;
+      if (e.results[i].isFinal) finalText += tr + ' ';
+      else interim += tr;
+    }
+    const combined = (finalText + interim).trim();
+    vt.textContent = combined || 'Listening...';
+    qEl.value = combined;
+  };
+  rec.onerror = () => { vt.textContent = 'Mic error — check permission'; };
+  rec.onend = () => {
+    mb.classList.remove('listening');
+    vw.classList.remove('show');
+    rec = null;
+    const toSend = qEl.value.trim();
+    if (toSend && !isBusy) send();
+  };
   rec.start();
+}
+function speakText(text) {
+  if (!('speechSynthesis' in window)) return;
+  window.speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = /[\u0900-\u097f]/.test(text) ? 'hi-IN' : 'en-IN';
+  window.speechSynthesis.speak(u);
 }
 
 function renderSidebar() {
@@ -1291,7 +1340,10 @@ function addMsg(cls, text, tag, origQ, meta, animate = true) {
     const rg = document.createElement('button');
     rg.className = 'act-btn'; rg.textContent = '↻'; rg.title = 'Regenerate';
     rg.onclick = () => { if (!isBusy) { qEl.value = origQ; send(); } };
-    acts.appendChild(cp); acts.appendChild(up); acts.appendChild(dn); acts.appendChild(rg);
+    const sp = document.createElement('button');
+    sp.className = 'act-btn'; sp.textContent = '🔊'; sp.title = 'Read aloud';
+    sp.onclick = () => speakText(text);
+    acts.appendChild(cp); acts.appendChild(sp); acts.appendChild(up); acts.appendChild(dn); acts.appendChild(rg);
     bubble.appendChild(acts);
   }
 
