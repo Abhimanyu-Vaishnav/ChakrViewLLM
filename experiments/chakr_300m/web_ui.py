@@ -1111,15 +1111,28 @@ window.addEventListener('drop', (e) => {
   const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
   if (f) handleFileObj(f);
 });
-// Browser Voice Input (Web Speech API with live waveform + auto-send)
-let rec = null;
+// Hands-Free Continuous Voice Conversation (speak -> reply aloud -> listen again)
+let rec = null, voiceLoop = false;
 function toggleMic() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { addMsg('bot', 'Voice input is not supported in this browser. Try Chrome or Edge.', 'Voice', '', null, false); return; }
+  if (voiceLoop || rec) {
+    voiceLoop = false;
+    if (rec) rec.stop();
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    document.getElementById('micBtn').classList.remove('listening');
+    document.getElementById('voiceWave').classList.remove('show');
+    return;
+  }
+  voiceLoop = true;
+  startListeningTurn();
+}
+function startListeningTurn() {
+  if (!voiceLoop) return;
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const mb = document.getElementById('micBtn');
   const vw = document.getElementById('voiceWave');
   const vt = document.getElementById('voiceTxt');
-  if (!SR) { addMsg('bot', 'Voice input is not supported in this browser. Try Chrome or Edge.', 'Voice', '', null, false); return; }
-  if (rec) { rec.stop(); return; }
   rec = new SR();
   rec.lang = 'en-IN';
   rec.interimResults = true;
@@ -1127,7 +1140,7 @@ function toggleMic() {
   let finalText = '';
   mb.classList.add('listening');
   vw.classList.add('show');
-  vt.textContent = 'Listening... speak now';
+  vt.textContent = 'Voice conversation ON — speak now...';
   rec.onresult = (e) => {
     let interim = '';
     for (let i = e.resultIndex; i < e.results.length; i++) {
@@ -1139,21 +1152,23 @@ function toggleMic() {
     vt.textContent = combined || 'Listening...';
     qEl.value = combined;
   };
-  rec.onerror = () => { vt.textContent = 'Mic error — check permission'; };
+  rec.onerror = () => { vt.textContent = 'Mic error — check permission'; voiceLoop = false; };
   rec.onend = () => {
     mb.classList.remove('listening');
     vw.classList.remove('show');
     rec = null;
     const toSend = qEl.value.trim();
-    if (toSend && !isBusy) send();
+    if (toSend && !isBusy) send(true);
+    else if (voiceLoop && !isBusy) setTimeout(startListeningTurn, 300);
   };
   rec.start();
 }
-function speakText(text) {
-  if (!('speechSynthesis' in window)) return;
+function speakText(text, onDone) {
+  if (!('speechSynthesis' in window)) { if (onDone) onDone(); return; }
   window.speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
   u.lang = /[\u0900-\u097f]/.test(text) ? 'hi-IN' : 'en-IN';
+  if (onDone) u.onend = onDone;
   window.speechSynthesis.speak(u);
 }
 
@@ -1460,7 +1475,7 @@ function quick(text) {
   send();
 }
 
-async function send() {
+async function send(fromVoice = false) {
   if (isBusy) return;
   const qRaw = qEl.value.trim();
   const hasFile = Boolean(pendingFile && pendingFile.ready);
@@ -1505,6 +1520,7 @@ async function send() {
       addMsg('bot', d.reply, d.tag, q, d.meta, true);
       pushMsg('bot', d.reply, d.tag, q, d.meta);
       loadStatus();
+      if (fromVoice && voiceLoop) speakText(d.reply, () => { if (voiceLoop) startListeningTurn(); });
     }
   } catch (e) {
     typing.remove();
