@@ -1,4 +1,6 @@
 """ChakrView Studio — Kesari/White & Dark Brown/Kesaria UI, Reasoning Steps, Confidence, File Follow-ups, Chat History."""
+import base64
+import io
 import json
 import random
 import subprocess
@@ -334,13 +336,17 @@ async function switchModel(name){
 }
 async function uploadFile(ev){
   const f=ev.target.files[0]; if(!f) return;
-  const txt=await f.text();
-  addMsg('user',`📎 Attached: ${f.name} (${f.size} bytes)`,'','',null,false);
-  pushMsg('user',`📎 Attached: ${f.name} (${f.size} bytes)`,'','',null);
-  const d=await (await fetch('/api/file',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:f.name,content:txt})})).json();
-  fBadge.style.display='block'; fBadge.textContent=`Active file context: ${f.name} (ask follow-up questions!)`;
-  addMsg('bot',d.reply,d.tag,`file:${f.name}`,d.meta,true);
-  pushMsg('bot',d.reply,d.tag,`file:${f.name}`,d.meta);
+  const reader=new FileReader();
+  reader.onload=async()=>{
+    const b64=reader.result.split(',')[1]||'';
+    addMsg('user',`📎 Attached: ${f.name} (${(f.size/1024).toFixed(1)} KB)`,'','',null,false);
+    pushMsg('user',`📎 Attached: ${f.name} (${(f.size/1024).toFixed(1)} KB)`,'','',null);
+    const d=await (await fetch('/api/file',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:f.name,b64})})).json();
+    fBadge.style.display='block'; fBadge.textContent=`📎 Attached: ${f.name} — ask any question in English, Hindi or Hinglish!`;
+    addMsg('bot',d.reply,d.tag,`file:${f.name}`,d.meta,true);
+    pushMsg('bot',d.reply,d.tag,`file:${f.name}`,d.meta);
+  };
+  reader.readAsDataURL(f);
   ev.target.value='';
 }
 async function setThink(level){
@@ -431,8 +437,12 @@ def handle_query(raw_q: str):
         except subprocess.TimeoutExpired:
             return "Python execution timed out (5s limit).", "Tool • Python", {"steps": steps + ["Timed out at 5s"], "confidence": 50}
     if low.startswith("/summarize "):
+        body = q[11:].strip()
+        if STATE["file_ctx"] and body.lower() in ("this", "it", "file", "this file", "doc", "pdf", "is file ko", "isko"):
+            steps.append(f"Summarized active attached file: {STATE['file_name']}")
+            return extract_summary_extractive(STATE["file_ctx"], max_sents=6), f"File Summary • {STATE['file_name']}", {"steps": steps, "confidence": 94}
         steps.append("Applied zero-hallucination extractive summarization")
-        return extract_summary_extractive(q[11:].strip()), "Tool • Summary", {"steps": steps, "confidence": 94}
+        return extract_summary_extractive(body), "Tool • Summary", {"steps": steps, "confidence": 94}
     if low.startswith("/search "):
         sq = q[8:].strip()
         info, conf, sources = web_search_verified(sq)
@@ -521,12 +531,22 @@ class WebHandler(BaseHTTPRequestHandler):
             ok, msg = load_selected_model(data.get("model", ""))
             return self._send_json({"ok": ok, "message": msg})
         if self.path == "/api/file":
-            fname, content = data.get("name", "file"), data.get("content", "")
+            fname = data.get("name", "file")
+            raw = base64.b64decode(data.get("b64", "")) if data.get("b64") else data.get("content", "").encode("utf-8", errors="ignore")
+            if fname.lower().endswith(".pdf"):
+                try:
+                    import pypdf
+                    reader = pypdf.PdfReader(io.BytesIO(raw))
+                    content = "\n".join((p.extract_text() or "") for p in reader.pages[:15]).strip()
+                except Exception as e:
+                    content = f"[PDF file '{fname}' uploaded ({len(raw):,} bytes). Install 'pypdf' for full PDF text extraction: {e}]"
+            elif b"\x00" in raw[:512]:
+                content = f"[Binary file '{fname}' uploaded ({len(raw):,} bytes). Plain-text/PDF formats supported for summarization.]"
+            else:
+                content = raw.decode("utf-8", errors="ignore")
             STATE["file_ctx"], STATE["file_name"] = content, fname
             summary = extract_summary_extractive(content, max_sents=6)
-            save_memory(STATE["mem_path"], f"file: {fname}", summary)
-            STATE["learned"].append({"q": f"file: {fname}", "a": summary})
-            return self._send_json({"reply": summary, "tag": f"File Analyzed • {fname}", "meta": {"steps": [f"Loaded {fname} ({len(content)} chars) into active follow-up context", "Extracted key sentences without hallucination"], "confidence": 94}})
+            return self._send_json({"reply": summary, "tag": f"File Analyzed • {fname}", "meta": {"steps": [f"Decoded {fname} ({len(content):,} chars extracted)", "Extracted clean summary (zero hallucination)"], "confidence": 94}})
         if self.path == "/api/chat":
             t0 = time.perf_counter()
             reply, tag, meta = handle_query(data.get("q", ""))
