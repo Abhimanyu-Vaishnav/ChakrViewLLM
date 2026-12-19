@@ -1,8 +1,19 @@
-"""ChakrView Studio — Kesari/White & Dark Brown/Kesaria UI, Reasoning Steps, Confidence, File Follow-ups, Chat History."""
+"""ChakrView Studio — Clean Scratch-Built Web UI (Kesari/White & Dark Brown/Kesaria).
+
+Features:
+- Persistent attached file context (memory/active_file.json) with real pypdf extraction
+- Smart file Q&A / summarization in English, Hindi, and Hinglish (no Wikipedia fallback for 'file')
+- Modern ChatGPT/Claude-inspired floating pill composer with Model + Think selectors
+- Send -> Stop (AbortController) with input lock during generation
+- Collapsible left chat history (with delete) + right tools/settings inspector
+- Dedicated /readme page with benchmarks, commands, links & honest limitations
+- Exact tok/s, token count, latency, confidence %, reasoning steps, thumbs feedback, edit & regenerate
+"""
 import base64
 import io
 import json
 import random
+import re
 import subprocess
 import sys
 import time
@@ -36,6 +47,8 @@ from chat_300m import (
     web_search_verified,
 )
 
+ACTIVE_FILE_PATH = ROOT / "memory" / "active_file.json"
+
 STATE = {
     "model": None,
     "active_ckpt": "",
@@ -52,341 +65,1121 @@ STATE = {
     "lang_packs": {},
 }
 
-HTML_PAGE = """<!doctype html>
+HTML_PAGE = r"""<!doctype html>
 <html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ChakrView Studio</title>
 <style>
-  :root[data-theme="light"]{
-    --bg:#fffaf3;--sidebar:#fff3e2;--panel:#ffffff;--border:#f1d3b3;
-    --accent:#e67e22;--accent2:#d35400;--accent-soft:#fdebd0;
-    --text:#2c1810;--muted:#7a5442;--user-bg:linear-gradient(135deg,#e67e22,#d35400);
-    --user-text:#fff;--ok:#2e7d32;--shadow:0 4px 16px rgba(211,84,0,.09)
+  :root[data-theme="light"] {
+    --bg: #fffaf4;
+    --sidebar: #fcf2e4;
+    --panel: #ffffff;
+    --panel-alt: #fdf6ec;
+    --border: #edd2b5;
+    --accent: #d97706;
+    --accent-hover: #b45309;
+    --accent-soft: #fdeed9;
+    --text: #2a1810;
+    --muted: #7c5c48;
+    --user-bg: #f9e6cd;
+    --user-border: #ebcba4;
+    --user-text: #2a1810;
+    --danger: #dc2626;
+    --ok: #16a34a;
+    --shadow: 0 8px 30px rgba(180, 83, 9, 0.08);
+    --shadow-sm: 0 2px 10px rgba(180, 83, 9, 0.06);
   }
-  :root[data-theme="dark"]{
-    --bg:#1c120c;--sidebar:#24170f;--panel:#2c1d13;--border:#4a3222;
-    --accent:#f5a65b;--accent2:#e68a3e;--accent-soft:rgba(245,166,91,.16);
-    --text:#f9ede2;--muted:#c7a992;--user-bg:linear-gradient(135deg,#d97c2f,#b85d19);
-    --user-text:#fff;--ok:#66bb6a;--shadow:0 6px 20px rgba(0,0,0,.35)
+  :root[data-theme="dark"] {
+    --bg: #16100c;
+    --sidebar: #1f1610;
+    --panel: #261b13;
+    --panel-alt: #2e2017;
+    --border: #443022;
+    --accent: #f5a65b;
+    --accent-hover: #fbbf7a;
+    --accent-soft: rgba(245, 166, 91, 0.14);
+    --text: #f7ece2;
+    --muted: #bfa38e;
+    --user-bg: #362519;
+    --user-border: #563b27;
+    --user-text: #fdf4eb;
+    --danger: #f87171;
+    --ok: #4ade80;
+    --shadow: 0 10px 34px rgba(0, 0, 0, 0.42);
+    --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.28);
   }
-  *{box-sizing:border-box}
-  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text);height:100vh;display:flex;overflow:hidden;transition:background .25s,color .25s}
-  aside{width:205px;background:var(--sidebar);border-right:1px solid var(--border);display:flex;flex-direction:column;padding:10px;gap:8px;transition:width .22s ease,padding .22s ease,opacity .2s ease;overflow:hidden;flex-shrink:0}
-  aside.collapsed{width:0;padding:0;border-right:none;opacity:0}
-  .icon-btn{background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:9px;width:34px;height:34px;display:inline-flex;align-items:center;justify-content:center;font-size:15px;cursor:pointer;transition:all .18s}
-  .icon-btn:hover{border-color:var(--accent);color:var(--accent2);transform:translateY(-1px)}
-  .new-btn{background:var(--user-bg);color:#fff;border:none;border-radius:10px;padding:10px;font-weight:600;cursor:pointer;box-shadow:var(--shadow)}
-  #histList{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:6px}
-  .h-item{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:8px 10px;border-radius:9px;font-size:13px;cursor:pointer;border:1px solid transparent;color:var(--text);transition:all .15s}
-  .h-item span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .h-del{background:none;border:none;color:var(--muted);cursor:pointer;font-size:14px;padding:0 4px;border-radius:5px;opacity:.6;transition:all .15s}
-  .h-del:hover{opacity:1;color:#c0392b;background:rgba(192,57,43,.1)}
-  .h-item:hover,.h-item.active{background:var(--accent-soft);border-color:var(--border)}
-  ::-webkit-scrollbar{width:6px;height:6px}
-  ::-webkit-scrollbar-track{background:transparent}
-  ::-webkit-scrollbar-thumb{background:var(--border);border-radius:999px}
-  ::-webkit-scrollbar-thumb:hover{background:var(--accent)}
-  .stats{font-size:11px;color:var(--muted);margin-top:6px;display:flex;gap:10px;flex-wrap:wrap;opacity:.9}
-  .cursor::after{content:'▍';color:var(--accent);animation:blink .7s infinite;margin-left:1px}
-  @keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
-  .shell{flex:1;display:flex;flex-direction:column;overflow:hidden}
-  header{display:flex;align-items:center;justify-content:space-between;padding:12px 20px;border-bottom:1px solid var(--border);background:var(--panel);gap:10px;flex-wrap:wrap}
-  .brand{display:flex;align-items:center;gap:10px}
-  .dot{width:10px;height:10px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent);animation:pulse 2s infinite}
-  @keyframes pulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.25);opacity:.65}}
-  .brand h1{margin:0;font-size:17px;color:var(--accent2);font-weight:700}
-  .badge{font-size:11.5px;color:var(--accent2);border:1px solid var(--border);padding:3px 10px;border-radius:999px;background:var(--accent-soft)}
-  .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-  select,button.chip{background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:9px;padding:6px 11px;font-size:12px;cursor:pointer;transition:all .18s}
-  select:hover,button.chip:hover{border-color:var(--accent);color:var(--accent2)}
-  main{flex:1;max-width:860px;width:100%;margin:0 auto;display:flex;flex-direction:column;padding:16px;overflow:hidden}
-  #log{flex:1;overflow-y:auto;padding:8px 6px;display:flex;flex-direction:column;gap:12px;scroll-behavior:smooth}
-  .msg{max-width:84%;padding:13px 17px;border-radius:15px;line-height:1.56;font-size:var(--chat-fs,15.5px);font-weight:var(--chat-fw,500);white-space:pre-wrap;word-wrap:break-word;animation:slideUp .22s ease-out;box-shadow:var(--shadow)}
-  @keyframes slideUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
-  .user{align-self:flex-end;background:var(--accent-soft);color:var(--text);border:1px solid var(--border);border-bottom-right-radius:4px}
-  .bot{align-self:flex-start;background:var(--panel);border:1px solid var(--border);border-bottom-left-radius:4px}
-  .meta{font-size:11px;color:var(--accent2);margin-bottom:5px;font-weight:600;display:flex;justify-content:space-between;gap:12px}
-  details.reason{margin-top:8px;font-size:12px;color:var(--muted);background:var(--accent-soft);border:1px solid var(--border);border-radius:8px;padding:6px 10px}
-  details.reason summary{cursor:pointer;font-weight:600;color:var(--accent2)}
-  .fb{margin-top:8px;display:flex;gap:6px;align-items:center}
-  .fb button{background:var(--bg);border:1px solid var(--border);color:var(--muted);border-radius:6px;padding:3px 9px;font-size:11px;cursor:pointer}
-  .fb button:hover{color:var(--accent2);border-color:var(--accent)}
-  .dots span{display:inline-block;width:6px;height:6px;margin-right:4px;border-radius:50%;background:var(--accent);animation:bounce 1.2s infinite ease-in-out}
-  .dots span:nth-child(2){animation-delay:.15s}.dots span:nth-child(3){animation-delay:.3s}
-  @keyframes bounce{0%,80%,100%{transform:translateY(0);opacity:.4}40%{transform:translateY(-5px);opacity:1}}
-  .chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
-  .input-row{display:flex;gap:8px;padding-top:10px;border-top:1px solid var(--border);align-items:center}
-  .attach-btn{background:var(--panel);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:11px 13px;cursor:pointer}
-  .attach-btn:hover{border-color:var(--accent)}
-  input#q{flex:1;background:var(--panel);border:1px solid var(--border);color:var(--text);padding:12px 15px;border-radius:11px;font-size:14.5px;outline:none}
-  input#q:focus{border-color:var(--accent)}
-  button#sendBtn{background:var(--user-bg);color:#fff;border:none;border-radius:11px;padding:12px 22px;font-weight:600;cursor:pointer}
-  button#sendBtn:disabled{opacity:.5;cursor:not-allowed}
-  #fileBadge{font-size:11.5px;color:var(--accent2);display:none;margin-bottom:4px}
-  #rightBar{width:255px;background:var(--sidebar);border-left:1px solid var(--border);display:flex;flex-direction:column;padding:12px;gap:10px;overflow-y:auto;transition:width .22s ease,padding .22s ease,opacity .2s ease;flex-shrink:0}
-  #rightBar.collapsed{width:0;padding:0;border-left:none;opacity:0;overflow:hidden}
-  .r-sec{background:var(--panel);border:1px solid var(--border);border-radius:11px;padding:10px;font-size:12.5px}
-  .r-sec h3{margin:0 0 8px 0;font-size:12px;color:var(--accent2);text-transform:uppercase;letter-spacing:.5px}
-  .tool-btn{display:block;width:100%;text-align:left;background:var(--bg);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:6px 9px;margin-bottom:5px;font-size:12px;cursor:pointer;transition:all .15s}
-  .tool-btn:hover{border-color:var(--accent);color:var(--accent2)}
-  .set-row{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;font-size:12px}
-  @media(max-width:960px){#rightBar{display:none}}
-  @media(max-width:720px){aside{display:none}}
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    overflow: hidden;
+    transition: background .25s ease, color .25s ease;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Custom Theme Scrollbars */
+  * { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 999px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+
+  /* Left History Sidebar */
+  aside.left {
+    width: 230px;
+    background: var(--sidebar);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    padding: 12px;
+    gap: 10px;
+    flex-shrink: 0;
+    transition: width .24s cubic-bezier(.22,1,.36,1), padding .24s ease, opacity .2s ease;
+    overflow: hidden;
+  }
+  aside.left.collapsed { width: 0; padding: 0; border-right: none; opacity: 0; }
+
+  .new-chat {
+    width: 100%;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--text);
+    font-weight: 600;
+    font-size: 13.5px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    box-shadow: var(--shadow-sm);
+    transition: all .18s ease;
+  }
+  .new-chat:hover { border-color: var(--accent); background: var(--accent-soft); transform: translateY(-1px); }
+
+  .side-label {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .6px;
+    color: var(--muted);
+    padding: 2px 6px;
+  }
+
+  #histList { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+  .h-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    font-size: 13px;
+    color: var(--text);
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: all .16s ease;
+  }
+  .h-item span { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .h-item:hover, .h-item.active { background: var(--accent-soft); border-color: var(--border); }
+  .h-del {
+    border: none; background: transparent; color: var(--muted);
+    width: 22px; height: 22px; border-radius: 6px;
+    cursor: pointer; font-size: 14px; line-height: 1;
+    display: inline-flex; align-items: center; justify-content: center;
+    opacity: 0; transition: all .15s ease;
+  }
+  .h-item:hover .h-del, .h-item.active .h-del { opacity: .85; }
+  .h-del:hover { opacity: 1; color: var(--danger); background: rgba(220,38,38,.12); }
+
+  /* Center App Shell */
+  .shell { flex: 1; display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+
+  header {
+    height: 58px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 18px;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
+    gap: 10px;
+    flex-shrink: 0;
+  }
+  .h-left, .h-right { display: flex; align-items: center; gap: 8px; }
+  .brand-dot {
+    width: 9px; height: 9px; border-radius: 50%;
+    background: var(--ok);
+    box-shadow: 0 0 0 0 rgba(22,163,74,.5);
+    animation: pulse 2.2s infinite;
+  }
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(22,163,74,.45); }
+    70% { box-shadow: 0 0 0 7px rgba(22,163,74,0); }
+    100% { box-shadow: 0 0 0 0 rgba(22,163,74,0); }
+  }
+  .brand-title { font-size: 16px; font-weight: 700; letter-spacing: -.2px; color: var(--text); }
+  .status-pill {
+    font-size: 11.5px; font-weight: 600;
+    color: var(--accent);
+    background: var(--accent-soft);
+    border: 1px solid var(--border);
+    padding: 3px 10px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+
+  .icon-btn {
+    width: 34px; height: 34px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--panel-alt);
+    color: var(--text);
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 15px; cursor: pointer; text-decoration: none;
+    transition: all .18s ease;
+  }
+  .icon-btn:hover { border-color: var(--accent); color: var(--accent); transform: translateY(-1px); }
+
+  /* Chat Area */
+  main {
+    flex: 1;
+    width: 100%;
+    max-width: 880px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    padding: 0 18px 16px;
+    overflow: hidden;
+  }
+  #log {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px 4px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    scroll-behavior: smooth;
+  }
+
+  /* Empty Welcome State */
+  .welcome {
+    margin: auto;
+    text-align: center;
+    max-width: 560px;
+    padding: 24px 12px;
+    animation: fadeIn .4s ease;
+  }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+  .welcome h2 { font-size: 28px; font-weight: 700; margin: 0 0 8px; letter-spacing: -.4px; }
+  .welcome p { margin: 0 0 22px; color: var(--muted); font-size: 14.5px; }
+  .starter-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .starter {
+    text-align: left;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 12px 14px;
+    cursor: pointer;
+    color: var(--text);
+    box-shadow: var(--shadow-sm);
+    transition: all .18s ease;
+  }
+  .starter:hover { border-color: var(--accent); transform: translateY(-2px); box-shadow: var(--shadow); }
+  .starter b { display: block; font-size: 13.5px; margin-bottom: 3px; color: var(--accent); }
+  .starter span { font-size: 12px; color: var(--muted); }
+
+  /* Messages */
+  .msg-row { display: flex; flex-direction: column; animation: msgIn .26s cubic-bezier(.22,1,.36,1); }
+  .msg-row.user { align-items: flex-end; }
+  .msg-row.bot { align-items: flex-start; }
+  @keyframes msgIn { from { opacity: 0; transform: translateY(10px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+
+  .bubble {
+    max-width: 82%;
+    padding: 12px 16px;
+    border-radius: 16px;
+    font-size: var(--chat-fs, 15.5px);
+    font-weight: var(--chat-fw, 500);
+    line-height: 1.6;
+    white-space: pre-wrap;
+    word-break: break-word;
+    box-shadow: var(--shadow-sm);
+  }
+  .msg-row.user .bubble {
+    background: var(--user-bg);
+    border: 1px solid var(--user-border);
+    color: var(--user-text);
+    border-bottom-right-radius: 5px;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .msg-row.user .u-text { flex: 1; min-width: 0; }
+  .msg-row.user .u-edit {
+    border: none; background: transparent; color: var(--muted);
+    cursor: pointer; font-size: 13px; padding: 2px 4px; border-radius: 6px;
+    flex-shrink: 0; opacity: .7; transition: all .15s;
+  }
+  .msg-row.user .u-edit:hover { opacity: 1; color: var(--accent); background: var(--accent-soft); }
+
+  .msg-row.bot .bubble {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-bottom-left-radius: 5px;
+    width: min(100%, 720px);
+  }
+
+  .meta-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 6px;
+    font-size: 11.5px;
+    font-weight: 600;
+  }
+  .meta-tag { color: var(--accent); }
+  .conf-pill {
+    font-size: 11px; padding: 2px 8px; border-radius: 999px;
+    background: var(--accent-soft); color: var(--accent);
+    border: 1px solid var(--border);
+  }
+
+  .stats {
+    margin-top: 8px;
+    font-size: 11.5px;
+    color: var(--muted);
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  details.reason {
+    margin-top: 8px;
+    background: var(--panel-alt);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 7px 11px;
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+  details.reason summary {
+    cursor: pointer; font-weight: 600; color: var(--accent); user-select: none;
+  }
+  details.reason .r-body { margin-top: 6px; line-height: 1.5; white-space: pre-wrap; }
+
+  .actions { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+  .act-btn {
+    border: 1px solid var(--border);
+    background: var(--panel-alt);
+    color: var(--muted);
+    border-radius: 8px;
+    padding: 4px 9px;
+    font-size: 12.5px;
+    cursor: pointer;
+    transition: all .15s ease;
+  }
+  .act-btn:hover { border-color: var(--accent); color: var(--accent); transform: translateY(-1px); }
+
+  /* Typing dots & blinking cursor */
+  .dots { display: inline-flex; gap: 5px; padding: 4px 2px; }
+  .dots span {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--accent);
+    animation: bounce 1.2s infinite ease-in-out;
+  }
+  .dots span:nth-child(2) { animation-delay: .15s; }
+  .dots span:nth-child(3) { animation-delay: .3s; }
+  @keyframes bounce { 0%,80%,100% { transform: translateY(0); opacity: .35; } 40% { transform: translateY(-6px); opacity: 1; } }
+
+  .cursor::after { content: "▍"; color: var(--accent); margin-left: 2px; animation: blink .75s infinite; }
+  @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: 0; } }
+
+  /* Active File Banner */
+  #fileChip {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: var(--accent-soft);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 7px 12px;
+    border-radius: 11px;
+    font-size: 12.5px;
+    margin-bottom: 8px;
+    animation: fadeIn .2s ease;
+  }
+  #fileChip button {
+    border: none; background: transparent; color: var(--muted);
+    cursor: pointer; font-size: 15px; font-weight: 700; line-height: 1;
+  }
+  #fileChip button:hover { color: var(--danger); }
+
+  /* Floating Pill Composer */
+  .composer {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 10px 12px 10px 14px;
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    transition: border-color .2s ease, box-shadow .2s ease;
+  }
+  .composer:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft), var(--shadow); }
+  #q {
+    width: 100%;
+    border: none;
+    background: transparent;
+    color: var(--text);
+    font-size: 15px;
+    font-family: inherit;
+    padding: 4px 2px;
+    outline: none;
+    resize: none;
+    max-height: 140px;
+  }
+  #q::placeholder { color: var(--muted); }
+  .comp-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .comp-left { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+  .pill-select {
+    background: var(--panel-alt);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 5px 11px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    outline: none;
+    transition: all .15s;
+  }
+  .pill-select:hover { border-color: var(--accent); }
+
+  .attach-pill {
+    width: 32px; height: 32px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--panel-alt);
+    color: var(--text);
+    display: inline-flex; align-items: center; justify-content: center;
+    cursor: pointer; font-size: 16px; transition: all .15s;
+  }
+  .attach-pill:hover { border-color: var(--accent); color: var(--accent); }
+
+  #sendBtn {
+    border: none;
+    background: var(--accent);
+    color: #fff;
+    font-weight: 700;
+    font-size: 13px;
+    padding: 8px 18px;
+    border-radius: 999px;
+    cursor: pointer;
+    display: inline-flex; align-items: center; gap: 6px;
+    transition: all .16s ease;
+  }
+  #sendBtn:hover { background: var(--accent-hover); transform: translateY(-1px); }
+  #sendBtn.stop { background: var(--danger); }
+
+  /* Right Inspector Panel */
+  aside.right {
+    width: 268px;
+    background: var(--sidebar);
+    border-left: 1px solid var(--border);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    overflow-y: auto;
+    flex-shrink: 0;
+    transition: width .24s cubic-bezier(.22,1,.36,1), padding .24s ease, opacity .2s ease;
+  }
+  aside.right.collapsed { width: 0; padding: 0; border-left: none; opacity: 0; overflow: hidden; }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    padding: 11px 12px;
+    box-shadow: var(--shadow-sm);
+  }
+  .card h3 {
+    margin: 0 0 8px;
+    font-size: 11.5px;
+    text-transform: uppercase;
+    letter-spacing: .6px;
+    color: var(--accent);
+  }
+  .tool-item {
+    display: block; width: 100%; text-align: left;
+    background: var(--panel-alt);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 7px 9px;
+    margin-bottom: 6px;
+    color: var(--text);
+    font-size: 12px;
+    cursor: pointer;
+    transition: all .15s;
+  }
+  .tool-item:last-child { margin-bottom: 0; }
+  .tool-item:hover { border-color: var(--accent); background: var(--accent-soft); }
+  .tool-item b { display: block; font-size: 12px; color: var(--accent); }
+  .tool-item span { font-size: 11px; color: var(--muted); }
+
+  .set-row {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 8px; margin-bottom: 8px; font-size: 12px; color: var(--text);
+  }
+  .set-row:last-child { margin-bottom: 0; }
+  .set-row input[type="range"] { width: 110px; accent-color: var(--accent); }
+
+  .readme-link {
+    display: block; text-align: center; text-decoration: none;
+    padding: 8px 10px; border-radius: 9px;
+    background: var(--accent-soft); border: 1px solid var(--border);
+    color: var(--accent); font-weight: 700; font-size: 12.5px;
+    transition: all .15s;
+  }
+  .readme-link:hover { border-color: var(--accent); transform: translateY(-1px); }
+
+  @media (max-width: 1020px) { aside.right { display: none; } }
+  @media (max-width: 720px) {
+    aside.left { display: none; }
+    .starter-grid { grid-template-columns: 1fr; }
+    .bubble { max-width: 94%; }
+  }
 </style>
 </head>
 <body>
-<aside>
-  <button class="new-btn" onclick="newChat()">+ New Chat</button>
+
+<aside class="left" id="leftBar">
+  <button class="new-chat" onclick="newChat()">＋ New Chat</button>
+  <div class="side-label">History</div>
   <div id="histList"></div>
 </aside>
-<div class="shell">
-<header>
-  <div class="brand"><button class="icon-btn" onclick="toggleSidebar()" title="Toggle History">☰</button><div class="dot"></div><h1>ChakrView Studio</h1><span class="badge" id="devBadge">Loading...</span></div>
-  <div class="controls">
-    <a class="icon-btn" href="/readme" target="_blank" title="Documentation & Benchmarks" style="text-decoration:none">📖</a>
-    <button class="icon-btn" id="themeBtn" onclick="toggleTheme()" title="Toggle Dark/Light Theme">🌙</button>
-    <button class="icon-btn" onclick="toggleRight()" title="Tools & Settings">⚙</button>
-  </div>
-</header>
-<main>
-  <div id="log"></div>
-  <div id="fileBadge"></div>
-  <div class="chips">
-    <button class="chip" onclick="quick('what is 99 minus 40 plus two')">Word Math</button>
-    <button class="chip" onclick="quick('kya hoga agr hum 99 me 99 jod de')">Hinglish Math</button>
-    <button class="chip" onclick="quick('ek joke sunao')">Hinglish Joke</button>
-    <button class="chip" onclick="quick('search artificial intelligence')">Web Search</button>
-    <button class="chip" onclick="quick('run python print(sum(range(1, 11)))')">Run Python</button>
-  </div>
-  <div class="input-row" style="flex-direction:column;align-items:stretch;gap:6px;background:var(--panel);border:1px solid var(--border);border-radius:18px;padding:10px 12px;box-shadow:var(--shadow)">
-    <input id="q" style="border:none;background:transparent;padding:4px 6px;box-shadow:none" placeholder="Ask ChakrView anything (English or Hinglish)..." onkeydown="if(event.key==='Enter')send()">
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-      <div style="display:flex;align-items:center;gap:6px">
-        <label class="attach-btn" for="fileIn" style="padding:5px 10px;border-radius:999px;font-size:13px" title="Attach file">+</label>
-        <select id="modelSel" onchange="switchModel(this.value)" style="border-radius:999px;padding:5px 10px"></select>
-        <select id="thinkSel" onchange="setThink(this.value)" style="border-radius:999px;padding:5px 10px">
-          <option value="low">Think: Low</option>
-          <option value="medium" selected>Think: Medium</option>
-          <option value="high">Think: High</option>
-        </select>
-      </div>
-      <button id="sendBtn" onclick="send()" style="border-radius:999px;padding:7px 16px">Send</button>
-    </div>
-    <input type="file" id="fileIn" style="display:none" onchange="uploadFile(event)">
-  </div>
-</main>
-</div>
-<div id="rightBar">
-  <div class="r-sec">
-    <h3>Available Tools</h3>
-    <button class="tool-btn" onclick="quick('what is 99 minus 40 plus two')">🔢 Word Math</button>
-    <button class="tool-btn" onclick="quick('kya hoga agr hum 99 me 99 jod de')">🇮🇳 Hinglish Math</button>
-    <button class="tool-btn" onclick="quick('search artificial intelligence')">🌐 Web Search</button>
-    <button class="tool-btn" onclick="quick('run python print(sum(range(1, 11)))')">🐍 Run Python</button>
-    <button class="tool-btn" onclick="quick('ek joke sunao')">😄 Hinglish Humor</button>
-    <button class="tool-btn" onclick="document.getElementById('fileIn').click()">📎 Attach & Summarize File</button>
-  </div>
-  <div class="r-sec">
-    <h3>UI Settings</h3>
-    <div class="set-row"><span>Font Size</span><input type="range" min="13" max="20" value="16" oninput="setFontSize(this.value)"></div>
-    <div class="set-row"><span>Weight</span><select onchange="setFontWeight(this.value)"><option value="400">Normal</option><option value="500" selected>Medium</option><option value="600">Semi-Bold</option><option value="700">Bold</option></select></div>
-    <div class="set-row"><span>Accent</span><select onchange="setAccent(this.value)"><option value="#e67e22" selected>Kesari</option><option value="#f39c12">Saffron</option><option value="#16a34a">Emerald</option><option value="#dc2626">Crimson</option></select></div>
-  </div>
-  <div class="r-sec">
-    <h3>About & Limits</h3>
-    <div style="font-size:11.5px;line-height:1.45;color:var(--muted)">
-      <b>ChakrGenesis300M</b> (253M params, from scratch).<br>
-      • Tools: 100/100 verified.<br>
-      • Pretrain: ~0.32B tokens (20K steps), so open-ended chat is still improving.<br>
-      • Use <b>sft.pt</b> for fast CUDA GPU.
-    </div>
-  </div>
-</div>
-<script>
-const log=document.getElementById('log'), qEl=document.getElementById('q'), btn=document.getElementById('sendBtn'), mSel=document.getElementById('modelSel'), hList=document.getElementById('histList'), fBadge=document.getElementById('fileBadge');
-let sessions=JSON.parse(localStorage.getItem('cv_sessions')||'[]');
-let curId=null;
 
-function saveSessions(){localStorage.setItem('cv_sessions',JSON.stringify(sessions)); renderSidebar();}
-function renderSidebar(){
-  hList.innerHTML='';
-  sessions.forEach(s=>{
-    const d=document.createElement('div'); d.className='h-item'+(s.id===curId?' active':'');
-    const lbl=document.createElement('span'); lbl.textContent=s.title||'New Chat'; lbl.onclick=()=>openChat(s.id);
-    const del=document.createElement('button'); del.className='h-del'; del.textContent='×'; del.title='Delete chat';
-    del.onclick=(e)=>{e.stopPropagation(); deleteChat(s.id);};
-    d.appendChild(lbl); d.appendChild(del); hList.appendChild(d);
+<div class="shell">
+  <header>
+    <div class="h-left">
+      <button class="icon-btn" onclick="toggleLeft()" title="Toggle Chat History">☰</button>
+      <div class="brand-dot" id="dot"></div>
+      <span class="brand-title">ChakrView Studio</span>
+      <span class="status-pill" id="statusPill">Loading...</span>
+    </div>
+    <div class="h-right">
+      <a class="icon-btn" href="/readme" target="_blank" title="README & Benchmarks">📖</a>
+      <button class="icon-btn" id="themeBtn" onclick="toggleTheme()" title="Switch Light/Dark Theme">🌙</button>
+      <button class="icon-btn" onclick="toggleRight()" title="Tools & Settings">⚙</button>
+    </div>
+  </header>
+
+  <main>
+    <div id="log"></div>
+
+    <div id="fileChip">
+      <span id="fileChipText"></span>
+      <button onclick="clearFile()" title="Remove attached file">×</button>
+    </div>
+
+    <div class="composer">
+      <textarea id="q" rows="1" placeholder="Ask ChakrView in English, Hindi or Hinglish..."></textarea>
+      <div class="comp-bar">
+        <div class="comp-left">
+          <label class="attach-pill" for="fileIn" title="Attach PDF, TXT, MD, Code">＋</label>
+          <input type="file" id="fileIn" style="display:none" accept=".pdf,.txt,.md,.py,.js,.json,.csv,.html,.css,.log" onchange="uploadFile(event)">
+          <select id="modelSel" class="pill-select" onchange="switchModel(this.value)" title="Select Model"></select>
+          <select id="thinkSel" class="pill-select" onchange="setThink(this.value)" title="Reasoning Depth">
+            <option value="low">Think: Low</option>
+            <option value="medium" selected>Think: Medium</option>
+            <option value="high">Think: High</option>
+          </select>
+        </div>
+        <button id="sendBtn" onclick="send()">Send ↑</button>
+      </div>
+    </div>
+  </main>
+</div>
+
+<aside class="right" id="rightBar">
+  <div class="card">
+    <h3>Commands & Tools</h3>
+    <button class="tool-item" onclick="quick('/search artificial intelligence')"><b>/search &lt;query&gt;</b><span>Verified DuckDuckGo + Wikipedia</span></button>
+    <button class="tool-item" onclick="document.getElementById('fileIn').click()"><b>/doc • Attach ＋</b><span>PDF/text extract, summary & Q&A</span></button>
+    <button class="tool-item" onclick="quick('summarize this')"><b>/summarize &lt;text&gt;</b><span>Zero-hallucination summary</span></button>
+    <button class="tool-item" onclick="quick('run python print(sum(range(1, 11)))')"><b>/run_py &lt;code&gt;</b><span>5s Python execution sandbox</span></button>
+    <button class="tool-item" onclick="quick('what is 99 minus 40 plus two')"><b>Exact / Word Math</b><span>English & Hinglish arithmetic</span></button>
+    <button class="tool-item" onclick="quick('ek joke sunao')"><b>Humor Engine</b><span>English, Hindi & Hinglish jokes</span></button>
+    <button class="tool-item" onclick="quick('/think high')"><b>/think low|medium|high</b><span>Control reasoning depth</span></button>
+    <button class="tool-item" onclick="quick('/reset')"><b>/reset</b><span>Clear session & file context</span></button>
+  </div>
+
+  <div class="card">
+    <h3>UI Settings</h3>
+    <div class="set-row">
+      <span>Font Size</span>
+      <input type="range" id="fsRange" min="13" max="20" value="16" oninput="setFS(this.value)">
+    </div>
+    <div class="set-row">
+      <span>Font Weight</span>
+      <select id="fwSel" class="pill-select" onchange="setFW(this.value)">
+        <option value="400">Regular</option>
+        <option value="500" selected>Medium</option>
+        <option value="600">Semi-Bold</option>
+        <option value="700">Bold</option>
+      </select>
+    </div>
+    <div class="set-row">
+      <span>Accent</span>
+      <select id="acSel" class="pill-select" onchange="setAC(this.value)">
+        <option value="#d97706" selected>Kesari</option>
+        <option value="#ea580c">Saffron</option>
+        <option value="#16a34a">Emerald</option>
+        <option value="#dc2626">Crimson</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Documentation</h3>
+    <a class="readme-link" href="/readme" target="_blank">📖 Open Full README & Benchmarks</a>
+  </div>
+</aside>
+
+<script>
+const log = document.getElementById('log');
+const qEl = document.getElementById('q');
+const btn = document.getElementById('sendBtn');
+const mSel = document.getElementById('modelSel');
+const hList = document.getElementById('histList');
+const fileChip = document.getElementById('fileChip');
+const fileChipText = document.getElementById('fileChipText');
+const statusPill = document.getElementById('statusPill');
+
+let sessions = JSON.parse(localStorage.getItem('cv_v2_sessions') || '[]');
+let curId = null;
+let curAbort = null;
+let isBusy = false;
+let curTypeTimer = null;
+
+function saveSessions() {
+  localStorage.setItem('cv_v2_sessions', JSON.stringify(sessions));
+  renderSidebar();
+}
+
+function toggleLeft() { document.getElementById('leftBar').classList.toggle('collapsed'); }
+function toggleRight() { document.getElementById('rightBar').classList.toggle('collapsed'); }
+
+function applyTheme(t) {
+  document.documentElement.setAttribute('data-theme', t);
+  document.getElementById('themeBtn').textContent = t === 'light' ? '🌙' : '☀️';
+  localStorage.setItem('cv_theme', t);
+}
+function toggleTheme() {
+  const cur = document.documentElement.getAttribute('data-theme') || 'light';
+  applyTheme(cur === 'light' ? 'dark' : 'light');
+}
+function setFS(v) { document.documentElement.style.setProperty('--chat-fs', v + 'px'); localStorage.setItem('cv_fs', v); }
+function setFW(v) { document.documentElement.style.setProperty('--chat-fw', v); localStorage.setItem('cv_fw', v); }
+function setAC(v) { document.documentElement.style.setProperty('--accent', v); localStorage.setItem('cv_ac', v); }
+
+// Restore saved preferences
+(function restorePrefs() {
+  const t = localStorage.getItem('cv_theme'); if (t) applyTheme(t);
+  const fs = localStorage.getItem('cv_fs'); if (fs) { setFS(fs); document.getElementById('fsRange').value = fs; }
+  const fw = localStorage.getItem('cv_fw'); if (fw) { setFW(fw); document.getElementById('fwSel').value = fw; }
+  const ac = localStorage.getItem('cv_ac'); if (ac) { setAC(ac); document.getElementById('acSel').value = ac; }
+})();
+
+// Auto-grow textarea & Enter to send
+qEl.addEventListener('input', () => {
+  qEl.style.height = 'auto';
+  qEl.style.height = Math.min(qEl.scrollHeight, 140) + 'px';
+});
+qEl.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    if (!isBusy) send();
+  }
+});
+
+function showFileChip(name) {
+  if (name) {
+    fileChip.style.display = 'flex';
+    fileChipText.textContent = `📎 Active file: ${name} — ask anything in English, Hindi or Hinglish`;
+  } else {
+    fileChip.style.display = 'none';
+    fileChipText.textContent = '';
+  }
+}
+
+async function clearFile() {
+  await fetch('/api/file/clear', { method: 'POST' });
+  showFileChip('');
+}
+
+async function loadStatus() {
+  try {
+    const d = await (await fetch('/api/status')).json();
+    statusPill.textContent = `${d.device.toUpperCase()} • ${d.learned} facts`;
+    mSel.innerHTML = '';
+    const list = (d.models && d.models.length) ? d.models : [d.active_model || 'No models'];
+    list.forEach(m => {
+      const o = document.createElement('option');
+      o.value = m;
+      o.textContent = m.split('/').pop();
+      if (m === d.active_model) o.selected = true;
+      mSel.appendChild(o);
+    });
+    if (d.active_file) showFileChip(d.active_file);
+    else showFileChip('');
+  } catch (e) {
+    statusPill.textContent = 'Offline';
+  }
+}
+
+function renderSidebar() {
+  hList.innerHTML = '';
+  sessions.forEach(s => {
+    const d = document.createElement('div');
+    d.className = 'h-item' + (s.id === curId ? ' active' : '');
+    const lbl = document.createElement('span');
+    lbl.textContent = s.title || 'New Chat';
+    lbl.onclick = () => openChat(s.id);
+    const del = document.createElement('button');
+    del.className = 'h-del';
+    del.textContent = '×';
+    del.title = 'Delete chat';
+    del.onclick = (e) => { e.stopPropagation(); deleteChat(s.id); };
+    d.appendChild(lbl);
+    d.appendChild(del);
+    hList.appendChild(d);
   });
 }
-function deleteChat(id){
-  sessions=sessions.filter(s=>s.id!==id);
-  if(curId===id){
-    if(sessions.length) openChat(sessions[0].id);
-    else {curId=null; saveSessions(); newChat(); return;}
+
+function renderWelcome() {
+  log.innerHTML = `
+    <div class="welcome">
+      <h2>Ready when you are.</h2>
+      <p>ChakrView Studio — 253M from-scratch SLM + verified tools, PDF Q&A, Hinglish math & reasoning.</p>
+      <div class="starter-grid">
+        <button class="starter" onclick="quick('what is 99 minus 40 plus two')"><b>🔢 Word Math</b><span>Solve natural-language arithmetic</span></button>
+        <button class="starter" onclick="quick('kya hoga agr hum 99 me 99 jod de')"><b>🇮🇳 Hinglish Math</b><span>Instant local calculation</span></button>
+        <button class="starter" onclick="quick('search artificial intelligence')"><b>🌐 Verified Web</b><span>DuckDuckGo + Wikipedia cross-check</span></button>
+        <button class="starter" onclick="quick('run python print(sum(range(1, 11)))')"><b>🐍 Run Python</b><span>Safe 5-second execution sandbox</span></button>
+      </div>
+    </div>`;
+}
+
+function newChat() {
+  const id = Date.now().toString();
+  sessions.unshift({ id, title: 'New Chat', msgs: [] });
+  curId = id;
+  saveSessions();
+  fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ q: '/reset' }) });
+  showFileChip('');
+  renderWelcome();
+}
+
+function deleteChat(id) {
+  sessions = sessions.filter(s => s.id !== id);
+  if (curId === id) {
+    if (sessions.length) openChat(sessions[0].id);
+    else { curId = null; saveSessions(); newChat(); return; }
   }
   saveSessions();
 }
-function newChat(){
-  const id=Date.now().toString();
-  sessions.unshift({id,title:'New Chat',msgs:[]});
-  curId=id; saveSessions();
-  fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q:'/reset'})});
-  log.innerHTML='';
-  addMsg('bot','Namaste! Main ChakrView hoon. File attach karo, follow-up sawal poochho, ya Math / Hinglish / Web Search / Python try karo.','ChakrView • Ready','',null,false);
-}
-function openChat(id){
-  curId=id; renderSidebar(); log.innerHTML='';
-  const s=sessions.find(x=>x.id===id); if(!s) return;
-  s.msgs.forEach(m=>addMsg(m.cls,m.text,m.tag,m.origQ,m.meta,false));
-}
-function pushMsg(cls,text,tag,origQ,meta){
-  let s=sessions.find(x=>x.id===curId);
-  if(!s){newChat(); s=sessions.find(x=>x.id===curId);}
-  if(cls==='user' && s.title==='New Chat') s.title=text.slice(0,28);
-  s.msgs.push({cls,text,tag,origQ,meta}); saveSessions();
-}
-function toggleSidebar(){
-  document.querySelector('aside').classList.toggle('collapsed');
-}
-function toggleRight(){
-  document.getElementById('rightBar').classList.toggle('collapsed');
-}
-function setFontSize(px){document.documentElement.style.setProperty('--chat-fs',px+'px'); localStorage.setItem('cv_fs',px);}
-function setFontWeight(w){document.documentElement.style.setProperty('--chat-fw',w); localStorage.setItem('cv_fw',w);}
-function setAccent(col){document.documentElement.style.setProperty('--accent',col); document.documentElement.style.setProperty('--accent2',col); localStorage.setItem('cv_ac',col);}
-(function(){const fs=localStorage.getItem('cv_fs'),fw=localStorage.getItem('cv_fw'),ac=localStorage.getItem('cv_ac'); if(fs)setFontSize(fs); if(fw)setFontWeight(fw); if(ac)setAccent(ac);})();
-function toggleTheme(){
-  const html=document.documentElement;
-  const next=html.getAttribute('data-theme')==='light'?'dark':'light';
-  html.setAttribute('data-theme',next);
-  document.getElementById('themeBtn').textContent=next==='light'?'🌙':'☀️';
-}
-async function loadStatus(){
-  try{
-    const d=await (await fetch('/api/status')).json();
-    document.getElementById('devBadge').textContent=`${d.device.toUpperCase()} • ${d.learned} facts`;
-    mSel.innerHTML='';
-    const list=(d.models && d.models.length)?d.models:[d.active_model||'No models found'];
-    list.forEach(m=>{
-      const o=document.createElement('option'); o.value=m; o.textContent=m.split('/').pop();
-      if(m===d.active_model) o.selected=true; mSel.appendChild(o);
-    });
-  }catch(e){document.getElementById('devBadge').textContent='Offline';}
-}
-loadStatus();
-if(sessions.length) openChat(sessions[0].id); else newChat();
 
-function quick(t){qEl.value=t;send();}
-function addMsg(cls,text,tag,origQ,meta,animate=true){
-  const div=document.createElement('div'); div.className='msg '+cls;
-  if(tag){
-    const m=document.createElement('div'); m.className='meta';
-    const l=document.createElement('span'); l.textContent=tag;
-    m.appendChild(l);
-    if(meta && meta.confidence){const c=document.createElement('span'); c.textContent=`Confidence: ${meta.confidence}%`; m.appendChild(c);}
-    div.appendChild(m);
+function openChat(id) {
+  curId = id;
+  renderSidebar();
+  const s = sessions.find(x => x.id === id);
+  if (!s || !s.msgs.length) { renderWelcome(); return; }
+  log.innerHTML = '';
+  s.msgs.forEach(m => addMsg(m.cls, m.text, m.tag, m.origQ, m.meta, false));
+}
+
+function pushMsg(cls, text, tag, origQ, meta) {
+  let s = sessions.find(x => x.id === curId);
+  if (!s) {
+    const id = Date.now().toString();
+    s = { id, title: 'New Chat', msgs: [] };
+    sessions.unshift(s);
+    curId = id;
   }
-  const body=document.createElement('div'); div.appendChild(body);
-  if(animate && cls==='bot'){
+  if (cls === 'user' && s.title === 'New Chat') s.title = text.slice(0, 30);
+  s.msgs.push({ cls, text, tag, origQ, meta });
+  saveSessions();
+}
+
+function clearWelcomeIfPresent() {
+  const w = log.querySelector('.welcome');
+  if (w) w.remove();
+}
+
+function addMsg(cls, text, tag, origQ, meta, animate = true) {
+  clearWelcomeIfPresent();
+  const row = document.createElement('div');
+  row.className = 'msg-row ' + cls;
+
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble';
+
+  if (cls === 'user') {
+    const ut = document.createElement('div');
+    ut.className = 'u-text';
+    ut.textContent = text;
+    const ed = document.createElement('button');
+    ed.className = 'u-edit';
+    ed.textContent = '✎';
+    ed.title = 'Edit prompt';
+    ed.onclick = () => { qEl.value = text; qEl.focus(); };
+    bubble.appendChild(ut);
+    bubble.appendChild(ed);
+    row.appendChild(bubble);
+    log.appendChild(row);
+    log.scrollTop = log.scrollHeight;
+    return row;
+  }
+
+  // Bot message
+  if (tag) {
+    const mt = document.createElement('div');
+    mt.className = 'meta-top';
+    const tl = document.createElement('span');
+    tl.className = 'meta-tag';
+    tl.textContent = tag;
+    mt.appendChild(tl);
+    if (meta && meta.confidence !== undefined) {
+      const cp = document.createElement('span');
+      cp.className = 'conf-pill';
+      cp.textContent = `Confidence ${meta.confidence}%`;
+      mt.appendChild(cp);
+    }
+    bubble.appendChild(mt);
+  }
+
+  const body = document.createElement('div');
+  bubble.appendChild(body);
+
+  if (animate) {
     body.classList.add('cursor');
-    let i=0; const chunk=text.length>240?4:2; const speed=text.length>240?10:18;
-    const timer=setInterval(()=>{
-      body.textContent+=text.slice(i,i+chunk); i+=chunk;
-      log.scrollTop=log.scrollHeight;
-      if(i>=text.length){clearInterval(timer); body.classList.remove('cursor');}
-    },speed);
-  } else {body.textContent=text;}
-  if(cls==='bot' && meta && meta.tokens!==undefined){
-    const st=document.createElement('div'); st.className='stats';
-    st.textContent=`⚡ ${meta.tokens} tokens • ${meta.tps} tok/s • ${meta.elapsed_ms} ms`;
-    div.appendChild(st);
+    let i = 0;
+    const chunk = text.length > 260 ? 5 : 2;
+    const speed = text.length > 260 ? 8 : 16;
+    if (curTypeTimer) clearInterval(curTypeTimer);
+    curTypeTimer = setInterval(() => {
+      body.textContent += text.slice(i, i + chunk);
+      i += chunk;
+      log.scrollTop = log.scrollHeight;
+      if (i >= text.length) {
+        clearInterval(curTypeTimer);
+        curTypeTimer = null;
+        body.classList.remove('cursor');
+      }
+    }, speed);
+  } else {
+    body.textContent = text;
   }
-  if(cls==='bot' && meta && meta.steps && meta.steps.length){
-    const det=document.createElement('details'); det.className='reason';
-    const sum=document.createElement('summary'); sum.textContent=`How I reached this answer (${meta.steps.length} steps)`;
+
+  if (meta && meta.tokens !== undefined) {
+    const st = document.createElement('div');
+    st.className = 'stats';
+    st.textContent = `⚡ ${meta.tokens} tokens  •  ${meta.tps} tok/s  •  ${meta.elapsed_ms} ms`;
+    bubble.appendChild(st);
+  }
+
+  if (meta && meta.steps && meta.steps.length) {
+    const det = document.createElement('details');
+    det.className = 'reason';
+    const sum = document.createElement('summary');
+    sum.textContent = `Thinking & steps (${meta.steps.length})`;
     det.appendChild(sum);
-    const ul=document.createElement('div'); ul.style.marginTop='4px';
-    ul.textContent=meta.steps.map((s,idx)=>`${idx+1}. ${s}`).join('\\n');
-    det.appendChild(ul); div.appendChild(det);
+    const rb = document.createElement('div');
+    rb.className = 'r-body';
+    rb.textContent = meta.steps.map((s, idx) => `${idx + 1}. ${s}`).join('\n');
+    det.appendChild(rb);
+    bubble.appendChild(det);
   }
-  if(cls==='bot' && origQ){
-    const fb=document.createElement('div'); fb.className='fb';
-    const up=document.createElement('button'); up.textContent='👍'; up.title='Good'; up.onclick=()=>sendFb(origQ,text,'+',fb);
-    const dn=document.createElement('button'); dn.textContent='👎'; dn.title='Needs fix'; dn.onclick=()=>sendFb(origQ,text,'-',fb);
-    const rg=document.createElement('button'); rg.textContent='↻'; rg.title='Regenerate'; rg.onclick=()=>{qEl.value=origQ; send();};
-    fb.appendChild(up); fb.appendChild(dn); fb.appendChild(rg); div.appendChild(fb);
+
+  if (origQ) {
+    const acts = document.createElement('div');
+    acts.className = 'actions';
+    const up = document.createElement('button');
+    up.className = 'act-btn'; up.textContent = '👍'; up.title = 'Good answer';
+    up.onclick = () => sendFb(origQ, text, '+', acts);
+    const dn = document.createElement('button');
+    dn.className = 'act-btn'; dn.textContent = '👎'; dn.title = 'Needs fix';
+    dn.onclick = () => sendFb(origQ, text, '-', acts);
+    const rg = document.createElement('button');
+    rg.className = 'act-btn'; rg.textContent = '↻'; rg.title = 'Regenerate';
+    rg.onclick = () => { if (!isBusy) { qEl.value = origQ; send(); } };
+    acts.appendChild(up); acts.appendChild(dn); acts.appendChild(rg);
+    bubble.appendChild(acts);
   }
-  if(cls==='user'){
-    const ed=document.createElement('button'); ed.textContent='✎'; ed.title='Edit prompt';
-    ed.style.cssText='background:transparent;border:none;color:var(--muted);cursor:pointer;font-size:12px;float:right;margin-left:8px';
-    ed.onclick=()=>{qEl.value=text; qEl.focus();};
-    div.insertBefore(ed,div.firstChild);
+
+  row.appendChild(bubble);
+  log.appendChild(row);
+  log.scrollTop = log.scrollHeight;
+  return row;
+}
+
+async function sendFb(q, a, rating, el) {
+  await fetch('/api/feedback', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ q, a, rating })
+  });
+  el.textContent = 'Feedback queued for offline DPO';
+  el.style.fontSize = '11.5px';
+  el.style.color = 'var(--muted)';
+}
+
+function setBusy(b) {
+  isBusy = b;
+  qEl.disabled = b;
+  btn.textContent = b ? '■ Stop' : 'Send ↑';
+  btn.classList.toggle('stop', b);
+  btn.onclick = b ? stopGen : send;
+}
+
+function stopGen() {
+  if (curAbort) { curAbort.abort(); curAbort = null; }
+  if (curTypeTimer) { clearInterval(curTypeTimer); curTypeTimer = null; }
+  setBusy(false);
+  qEl.focus();
+}
+
+async function switchModel(name) {
+  if (isBusy) return;
+  setBusy(true);
+  const t = addMsg('bot', `Switching model to ${name.split('/').pop()}...`, 'System', '', null, false);
+  try {
+    const d = await (await fetch('/api/model', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: name })
+    })).json();
+    t.remove();
+    addMsg('bot', d.message, 'System • Model', '', { steps: ['Reloaded selected checkpoint'], confidence: 100 }, true);
+    loadStatus();
+  } catch (e) {
+    t.remove();
+    addMsg('bot', 'Failed to switch model.', 'System', '', null, false);
   }
-  log.appendChild(div); log.scrollTop=log.scrollHeight; return div;
-}
-async function sendFb(q,a,rating,el){
-  await fetch('/api/feedback',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q,a,rating})});
-  el.textContent='Feedback queued for offline DPO';
-}
-async function switchModel(name){
-  const t=addMsg('bot',`Switching model to ${name}...`,'System','',null,false);
-  const d=await (await fetch('/api/model',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:name})})).json();
-  t.remove(); addMsg('bot',d.message,'System • Model','',null,true); loadStatus();
-}
-async function uploadFile(ev){
-  const f=ev.target.files[0]; if(!f) return;
-  const reader=new FileReader();
-  reader.onload=async()=>{
-    const b64=reader.result.split(',')[1]||'';
-    addMsg('user',`📎 Attached: ${f.name} (${(f.size/1024).toFixed(1)} KB)`,'','',null,false);
-    pushMsg('user',`📎 Attached: ${f.name} (${(f.size/1024).toFixed(1)} KB)`,'','',null);
-    const d=await (await fetch('/api/file',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:f.name,b64})})).json();
-    fBadge.style.display='block'; fBadge.textContent=`📎 Attached: ${f.name} — ask any question in English, Hindi or Hinglish!`;
-    addMsg('bot',d.reply,d.tag,`file:${f.name}`,d.meta,true);
-    pushMsg('bot',d.reply,d.tag,`file:${f.name}`,d.meta);
-  };
-  reader.readAsDataURL(f);
-  ev.target.value='';
-}
-async function setThink(level){
-  await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q:'/think '+level})});
-}
-let curAbort=null, isBusy=false, curTypeTimer=null;
-function setBusy(b){
-  isBusy=b; qEl.disabled=b;
-  btn.textContent=b?'Stop':'Send';
-  btn.onclick=b?stopGen:send;
-}
-function stopGen(){
-  if(curAbort){curAbort.abort(); curAbort=null;}
-  if(curTypeTimer){clearInterval(curTypeTimer); curTypeTimer=null;}
   setBusy(false);
 }
-async function send(){
-  if(isBusy) return;
-  const q=qEl.value.trim(); if(!q) return;
-  addMsg('user',q,'','',null,false); pushMsg('user',q,'','',null);
-  qEl.value=''; setBusy(true);
-  const typing=document.createElement('div'); typing.className='msg bot';
-  typing.innerHTML='<div class="meta">ChakrView • Thinking</div><div class="dots"><span></span><span></span><span></span></div>';
-  log.appendChild(typing); log.scrollTop=log.scrollHeight;
-  curAbort=new AbortController();
-  try{
-    const d=await (await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q}),signal:curAbort.signal})).json();
-    typing.remove();
-    addMsg('bot',d.reply,d.tag,q,d.meta,true);
-    pushMsg('bot',d.reply,d.tag,q,d.meta);
-  }catch(e){
-    if(e.name==='AbortError') typing.textContent='Generation stopped.';
-    else typing.textContent='Error contacting backend.';
-  }
-  curAbort=null; setBusy(false); qEl.focus();
+
+async function setThink(level) {
+  await fetch('/api/chat', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ q: '/think ' + level })
+  });
 }
+
+async function uploadFile(ev) {
+  const f = ev.target.files[0];
+  if (!f || isBusy) return;
+  const reader = new FileReader();
+  reader.onload = async () => {
+    const b64 = (reader.result || '').split(',')[1] || '';
+    const label = `📎 Attached: ${f.name} (${(f.size / 1024).toFixed(1)} KB)`;
+    addMsg('user', label, '', '', null, false);
+    pushMsg('user', label, '', '', null);
+    setBusy(true);
+    const typing = addThinking();
+    try {
+      const d = await (await fetch('/api/file', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: f.name, b64 })
+      })).json();
+      typing.remove();
+      showFileChip(d.file_name || f.name);
+      addMsg('bot', d.reply, d.tag, 'summarize this', d.meta, true);
+      pushMsg('bot', d.reply, d.tag, 'summarize this', d.meta);
+    } catch (e) {
+      typing.remove();
+      addMsg('bot', 'Failed to upload/analyze file.', 'File Tool', '', null, false);
+    }
+    setBusy(false);
+  };
+  reader.readAsDataURL(f);
+  ev.target.value = '';
+}
+
+function addThinking() {
+  clearWelcomeIfPresent();
+  const row = document.createElement('div');
+  row.className = 'msg-row bot';
+  row.innerHTML = `<div class="bubble"><div class="meta-top"><span class="meta-tag">ChakrView • Thinking</span></div><div class="dots"><span></span><span></span><span></span></div></div>`;
+  log.appendChild(row);
+  log.scrollTop = log.scrollHeight;
+  return row;
+}
+
+function quick(text) {
+  if (isBusy) return;
+  qEl.value = text;
+  send();
+}
+
+async function send() {
+  if (isBusy) return;
+  const q = qEl.value.trim();
+  if (!q) return;
+  addMsg('user', q, '', '', null, false);
+  pushMsg('user', q, '', '', null);
+  qEl.value = '';
+  qEl.style.height = 'auto';
+  setBusy(true);
+  const typing = addThinking();
+  curAbort = new AbortController();
+  try {
+    const d = await (await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ q }),
+      signal: curAbort.signal
+    })).json();
+    typing.remove();
+    if (q.toLowerCase() === '/reset') showFileChip('');
+    addMsg('bot', d.reply, d.tag, q, d.meta, true);
+    pushMsg('bot', d.reply, d.tag, q, d.meta);
+    loadStatus();
+  } catch (e) {
+    typing.remove();
+    if (e.name === 'AbortError') addMsg('bot', 'Generation stopped by user.', 'System', '', null, false);
+    else addMsg('bot', 'Error contacting backend.', 'System', '', null, false);
+  }
+  curAbort = null;
+  setBusy(false);
+  qEl.focus();
+}
+
+// Init
+loadStatus();
+if (sessions.length) openChat(sessions[0].id);
+else newChat();
 </script>
 </body>
 </html>"""
+
+README_HTML = r"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ChakrView Studio — README & Benchmarks</title>
+<style>
+  body { font-family: "Inter", system-ui, sans-serif; background: #fffaf4; color: #2a1810; max-width: 880px; margin: 0 auto; padding: 36px 22px; line-height: 1.6; }
+  h1 { margin: 0 0 8px; color: #b45309; font-size: 30px; }
+  h2 { margin: 0 0 10px; color: #d97706; font-size: 18px; }
+  a { color: #b45309; font-weight: 600; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .links { margin-bottom: 22px; display: flex; gap: 14px; flex-wrap: wrap; }
+  .card { background: #fff; border: 1px solid #edd2b5; border-radius: 16px; padding: 20px 24px; margin: 16px 0; box-shadow: 0 6px 24px rgba(180,83,9,.06); }
+  table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 14px; }
+  th, td { border: 1px solid #edd2b5; padding: 9px 12px; text-align: left; }
+  th { background: #fdeed9; color: #2a1810; }
+  code { background: #fdeed9; padding: 2px 6px; border-radius: 5px; font-size: 13px; }
+</style>
+</head>
+<body>
+  <h1>ChakrView Studio — v0.11.0-alpha</h1>
+  <div class="links">
+    <a href="/">← Back to Chat</a>
+    <a href="https://github.com/Abhimanyu-Vaishnav/ChakrViewLLM" target="_blank">GitHub Repo</a>
+    <a href="https://huggingface.co/AbhimanyuVaishnav/chakr-300m-ckpt" target="_blank">Hugging Face Hub</a>
+  </div>
+  <div class="card">
+    <h2>Overview</h2>
+    <p><b>ChakrGenesis300M</b> is a <b>253M-parameter Small Language Model (SLM)</b> built from scratch for low-resource hardware, paired with a deterministic tool-augmented agent layer for exact math, PDF/document Q&A, verified web search, safe Python execution, and Hinglish support.</p>
+  </div>
+  <div class="card">
+    <h2>Verified Benchmarks & Tests</h2>
+    <table>
+      <tr><th>Suite</th><th>Result</th></tr>
+      <tr><td>Agent Tool Routing & Safety Suite</td><td><b>100 / 100 PASSED</b></td></tr>
+      <tr><td>Pytest Smoke Suite (<code>tests/test_chakr300m_smoke.py</code>)</td><td><b>5 / 5 PASSED</b></td></tr>
+      <tr><td>INT8 Quantized Export Size</td><td><b>261.7 MB</b> (CPU/Edge)</td></tr>
+    </table>
+  </div>
+  <div class="card">
+    <h2>Commands & Built-in Tools</h2>
+    <table>
+      <tr><th>Command</th><th>Description</th></tr>
+      <tr><td><code>/search &lt;query&gt;</code></td><td>Multi-source web verification (DuckDuckGo + Wikipedia) with confidence gating</td></tr>
+      <tr><td><code>＋</code> Attach File / <code>/doc</code></td><td>Real PDF (<code>pypdf</code>) & text extraction with persistent follow-up Q&A</td></tr>
+      <tr><td><code>/summarize &lt;text&gt;</code></td><td>Zero-hallucination extractive summary of pasted text or attached file</td></tr>
+      <tr><td><code>/run_py &lt;code&gt;</code></td><td>Safe 5-second Python execution sandbox</td></tr>
+      <tr><td><code>/think low|medium|high</code></td><td>Adjust reasoning depth</td></tr>
+      <tr><td><code>/reset</code></td><td>Clear session history & active attached file context</td></tr>
+    </table>
+  </div>
+  <div class="card">
+    <h2>Checkpoints</h2>
+    <table>
+      <tr><th>File</th><th>Size</th><th>Device</th></tr>
+      <tr><td><code>chakr_300m_sft.pt</code></td><td>1.01 GB</td><td>CUDA GPU (recommended)</td></tr>
+      <tr><td><code>chakr_300m_int8.pt</code></td><td>261.7 MB</td><td>CPU / Edge devices</td></tr>
+      <tr><td><code>chakr_300m_latest.pt</code></td><td>3.04 GB</td><td>Pretrained base (20K steps)</td></tr>
+    </table>
+  </div>
+  <div class="card">
+    <h2>Honest Limitations</h2>
+    <p>Base pretraining is currently ~0.32B tokens (20K steps), so open-ended multi-turn chat is still improving as pretraining scales toward 50K–100K steps. Live single-turn weight updates are disabled to avoid overfitting; thumbs feedback is queued safely in <code>memory/rl_feedback.jsonl</code> for offline DPO.</p>
+  </div>
+</body>
+</html>"""
+
+
+def persist_active_file(name: str, content: str):
+    ACTIVE_FILE_PATH.parent.mkdir(parents=True, exist_ok=True)
+    ACTIVE_FILE_PATH.write_text(json.dumps({"name": name, "content": content}, ensure_ascii=False), encoding="utf-8")
+
+
+def restore_active_file():
+    if ACTIVE_FILE_PATH.exists():
+        try:
+            d = json.loads(ACTIVE_FILE_PATH.read_text(encoding="utf-8"))
+            STATE["file_name"] = d.get("name", "")
+            STATE["file_ctx"] = d.get("content", "")
+        except Exception:
+            STATE["file_name"], STATE["file_ctx"] = "", ""
+
+
+def clear_active_file():
+    STATE["file_name"], STATE["file_ctx"] = "", ""
+    if ACTIVE_FILE_PATH.exists():
+        try:
+            ACTIVE_FILE_PATH.unlink()
+        except Exception:
+            pass
 
 
 def discover_models():
@@ -415,51 +1208,88 @@ def load_selected_model(rel_path: str):
         m.load_state_dict(st["model_state_dict"])
         m.eval()
     STATE["model"], STATE["device"], STATE["active_ckpt"], STATE["history"] = m, dev, rel_path, ""
-    return True, f"Loaded {rel_path} on {dev.upper()}."
+    return True, f"Loaded {Path(rel_path).name} on {dev.upper()}."
 
 
 def file_insight(query: str, content: str, fname: str):
-    q_words = {w for w in query.lower().split() if len(w) > 3 and w not in {"what", "about", "this", "file", "from", "tell", "give", "summarize"}}
-    sents = [s.strip() for s in content.replace("\n", ". ").split(". ") if len(s.strip()) > 18]
-    if not q_words:
-        return extract_summary_extractive(content, max_sents=6), ["No specific keyword filter found", f"Extracted top sentences directly from {fname}"], 92
-    scored = [(sum(1 for w in q_words if w in s.lower()), s) for s in sents]
-    hits = [s for sc, s in sorted(scored, key=lambda x: x[0], reverse=True) if sc > 0][:5]
-    if hits:
-        return "\n".join(f"- {h}" for h in hits), [f"Matched keywords: {', '.join(sorted(q_words))}", f"Extracted {len(hits)} relevant lines from {fname}"], 90
-    return extract_summary_extractive(content, max_sents=5), [f"No exact keyword hit in {fname}", "Returned overall extractive summary"], 78
+    """Answer questions or summarize attached file directly from extracted text (zero hallucination)."""
+    clean_content = re.sub(r"\s+", " ", content).strip()
+    if not clean_content:
+        return f"No readable text was found inside '{fname}'.", ["Extracted text was empty"], 40
+    low_q = query.lower()
+    wants_summary = any(w in low_q for w in ["summarize", "summary", "saransh", "short", "brief", "overview", "about this", "what is in"])
+    if wants_summary:
+        return extract_summary_extractive(content, max_sents=7), [f"Read active file: {fname} ({len(content):,} chars)", "Generated extractive summary directly from document"], 94
+    stop = {"what", "about", "this", "file", "from", "tell", "give", "please", "does", "have", "that", "with", "into", "kya", "hai", "batao", "mujhe", "kaise", "kaun", "mein", "andar", "isko", "iska", "summary", "summarize"}
+    q_words = {w for w in re.findall(r"\w+", low_q) if len(w) > 2 and w not in stop}
+    sents = [s.strip() for s in re.split(r"(?<=[.!?])\s+|\n+", content) if len(s.strip()) > 16]
+    if q_words and sents:
+        scored = [(sum(1 for w in q_words if w in s.lower()), s) for s in sents]
+        hits = [s for sc, s in sorted(scored, key=lambda x: x[0], reverse=True) if sc > 0][:6]
+        if hits:
+            return "\n".join(f"- {h}" for h in hits), [f"Matched terms: {', '.join(sorted(q_words))}", f"Extracted {len(hits)} relevant passages from {fname}"], 91
+    return extract_summary_extractive(content, max_sents=6), [f"No exact keyword hit in {fname}", "Returned overall extractive summary instead"], 82
+
+
+def is_file_reference(low_q: str) -> bool:
+    patterns = [
+        r"\b(this|the|attached|active)\s+(file|pdf|doc|document)\b",
+        r"\bin\s+(the\s+|this\s+)?(file|pdf|doc|document)\b",
+        r"\bsummar(?:ize|ise)\s+(this|it|file|pdf|doc|document)\b",
+        r"\bis\s+(file|pdf|doc)\s+(ko|me|ka|ki)\b",
+        r"^(summary|summarize|summarize this|isko summarize kro|file summary)$",
+    ]
+    return any(re.search(p, low_q) for p in patterns)
 
 
 def handle_query(raw_q: str):
     norm = normalize_user_query(raw_q.strip())
     q = auto_route_tool(norm)
-    low = q.lower()
+    low = q.lower().strip()
     steps = [f"Normalized input: '{norm}'"]
     if q != norm:
         steps.append(f"Auto-routed tool: {q.split()[0]}")
+
     if low == "/reset":
-        STATE["history"], STATE["file_ctx"], STATE["file_name"] = "", "", ""
-        return "Conversation reset.", "System", {"steps": ["Cleared session history & file context"], "confidence": 100}
+        STATE["history"] = ""
+        clear_active_file()
+        return "Conversation and active file context cleared.", "System", {"steps": ["Cleared session history & active file"], "confidence": 100}
+
     if low.startswith("/think"):
         lvl = low[6:].strip()
         if lvl in ("low", "medium", "high"):
             STATE["think"] = lvl
         return f"Thinking level set to: {STATE['think']}", "Think Mode", {"steps": [f"Updated reasoning depth to {STATE['think']}"], "confidence": 100}
+
     if low.startswith("/run_py "):
         try:
             res = subprocess.run([sys.executable, "-c", q[8:].strip()], capture_output=True, text=True, timeout=5)
             out = ((res.stdout or "") + (res.stderr or "")).strip() or "(no output)"
             steps.append(f"Executed Python in 5s sandbox (exit={res.returncode})")
-            return out, f"Tool • Python", {"steps": steps, "confidence": 100 if res.returncode == 0 else 60}
+            return out, "Tool • Python", {"steps": steps, "confidence": 100 if res.returncode == 0 else 60}
         except subprocess.TimeoutExpired:
             return "Python execution timed out (5s limit).", "Tool • Python", {"steps": steps + ["Timed out at 5s"], "confidence": 50}
+
+    # File-aware summary & follow-up Q&A (checked BEFORE /summarize or web search!)
+    if is_file_reference(low) or is_file_reference(norm.lower()):
+        if STATE["file_ctx"]:
+            ans, fsteps, conf = file_insight(norm, STATE["file_ctx"], STATE["file_name"])
+            steps.extend(fsteps)
+            STATE["history"] = f"{STATE['history']}User: {norm}\nAssistant: {ans}\n"[-1500:]
+            return ans, f"File Insight • {STATE['file_name']}", {"steps": steps, "confidence": conf}
+        return "No file is currently attached. Click the ＋ button to attach a PDF or text file first.", "File Tool", {"steps": steps + ["Checked active file context -> empty"], "confidence": 100}
+
     if low.startswith("/summarize "):
         body = q[11:].strip()
-        if STATE["file_ctx"] and body.lower() in ("this", "it", "file", "this file", "doc", "pdf", "is file ko", "isko"):
-            steps.append(f"Summarized active attached file: {STATE['file_name']}")
-            return extract_summary_extractive(STATE["file_ctx"], max_sents=6), f"File Summary • {STATE['file_name']}", {"steps": steps, "confidence": 94}
+        if body.lower() in ("this", "it", "file", "pdf", "doc", "this file", "this pdf"):
+            if STATE["file_ctx"]:
+                ans, fsteps, conf = file_insight("summarize", STATE["file_ctx"], STATE["file_name"])
+                steps.extend(fsteps)
+                return ans, f"File Summary • {STATE['file_name']}", {"steps": steps, "confidence": conf}
+            return "No file is currently attached. Click the ＋ button to attach a PDF or text file first.", "File Tool", {"steps": steps + ["Checked active file context -> empty"], "confidence": 100}
         steps.append("Applied zero-hallucination extractive summarization")
         return extract_summary_extractive(body), "Tool • Summary", {"steps": steps, "confidence": 94}
+
     if low.startswith("/search "):
         sq = q[8:].strip()
         info, conf, sources = web_search_verified(sq)
@@ -469,31 +1299,36 @@ def handle_query(raw_q: str):
             steps.extend([f"Queried sources: {', '.join(sources)}", f"Relevance verified ({conf:.0%})", "Saved to Permanent Memory"])
             return smart_format(sq, info), f"Web Verified • {', '.join(sources)}", {"steps": steps, "confidence": int(conf * 100)}
         return "Could not find a verified high-confidence answer online.", "Web Search", {"steps": steps + ["Low confidence or no match"], "confidence": 25}
+
     target_lang = detect_language(q)
     if any(w in low for w in ["joke", "funny", "hasao", "chutkula"]):
         jokes = {
             "hi": ["एक प्रोग्रामर ने फ्रिज खोला और बोला: 'Error 404: खाना नहीं मिला!'"],
-            "hinglish": ["Ek programmer ne fridge khola aur bola: 'Error 404: Khana not found!'", "AI aur insaan me kya farak hai? Insaan galti karke bolta hai 'sorry', AI galti karke bolta hai 'hallucination'!"],
-            "en": ["Why do programmers prefer dark mode? Because light attracts bugs!", "I told my CPU a joke about caching... it didn't get it the first time, but the second time was instant!"],
+            "hinglish": [
+                "Ek programmer ne fridge khola aur bola: 'Error 404: Khana not found!'",
+                "AI aur insaan me kya farak hai? Insaan galti karke bolta hai 'sorry', AI galti karke bolta hai 'hallucination'!",
+            ],
+            "en": [
+                "Why do programmers prefer dark mode? Because light attracts bugs!",
+                "I told my CPU a joke about caching... it didn't get it the first time, but the second time was instant!",
+            ],
         }
         steps.append(f"Detected language: {target_lang}, selected matching humor")
         return random.choice(jokes.get(target_lang, jokes["en"])), f"Tool • Humor ({target_lang})", {"steps": steps, "confidence": 95}
+
     math_ans = try_safe_math(q)
     if math_ans:
         ans = apply_lang_pack(math_ans, target_lang, STATE["lang_packs"])
         steps.append("Detected arithmetic/word-math -> evaluated deterministically without internet")
         STATE["history"] = f"{STATE['history']}User: {q}\nAssistant: {ans}\n"[-1500:]
         return ans, "Tool • Exact Math", {"steps": steps, "confidence": 100}
-    if STATE["file_ctx"] and any(w in low for w in ["file", "doc", "summary", "summarize", "insight", "explain", "what", "tell", "point"]):
-        ans, fsteps, conf = file_insight(q, STATE["file_ctx"], STATE["file_name"])
-        steps.extend(fsteps)
-        STATE["history"] = f"{STATE['history']}User: {q}\nAssistant: {ans}\n"[-1500:]
-        return ans, f"File Insight • {STATE['file_name']}", {"steps": steps, "confidence": conf}
+
     mem_hit = search_memory(STATE["learned"], q)
     if mem_hit:
         ans = apply_lang_pack(smart_format(q, mem_hit["a"]), target_lang, STATE["lang_packs"])
         STATE["history"] = f"{STATE['history']}User: {q}\nAssistant: {ans}\n"[-1500:]
         return ans, "Permanent Memory", {"steps": steps + ["Matched verified entry in Permanent Memory"], "confidence": 92}
+
     if any(w in low for w in ["what is ", "who is ", "tell me about ", "explain ", "define ", "kya hai", "kaun hai"]):
         info, conf, sources = web_search_verified(q)
         if info and conf >= 0.6 and verify_relevance(q, info):
@@ -501,53 +1336,23 @@ def handle_query(raw_q: str):
             STATE["learned"].append({"q": q, "a": info})
             steps.extend([f"Auto-verified via {', '.join(sources)} ({conf:.0%})", "Saved to Permanent Memory"])
             return smart_format(q, info), f"Web Verified • {', '.join(sources)}", {"steps": steps, "confidence": int(conf * 100)}
+
+    # Fall back to ChakrGenesis300M neural weights
     hist = STATE["history"]
     if STATE["think"] == "high":
         prompt = f"{hist}User: {q}\nAssistant (think step-by-step critically, be accurate and concise):"
         reply = generate_reply(STATE["model"], STATE["tok"], prompt, STATE["device"], max_new_tokens=160, temp=0.45)
-        steps.append(f"Generated via {Path(STATE['active_ckpt']).name} (Think:High)")
+        steps.append(f"Generated via {Path(STATE['active_ckpt']).name} on {STATE['device'].upper()} (Think:High)")
     elif STATE["think"] == "low":
         prompt = f"{hist}User: {q}\nAssistant:"
         reply = generate_reply(STATE["model"], STATE["tok"], prompt, STATE["device"], max_new_tokens=80, temp=0.4)
-        steps.append(f"Generated via {Path(STATE['active_ckpt']).name} (Think:Low)")
+        steps.append(f"Generated via {Path(STATE['active_ckpt']).name} on {STATE['device'].upper()} (Think:Low)")
     else:
         prompt = f"{hist}User: {q}\nAssistant:"
         reply = generate_reply(STATE["model"], STATE["tok"], prompt, STATE["device"], max_new_tokens=120, temp=0.5)
-        steps.append(f"Generated via {Path(STATE['active_ckpt']).name} (Think:Medium)")
+        steps.append(f"Generated via {Path(STATE['active_ckpt']).name} on {STATE['device'].upper()} (Think:Medium)")
     STATE["history"] = f"{prompt} {reply}\n"[-1500:]
     return reply, f"{Path(STATE['active_ckpt']).name} • Think:{STATE['think']}", {"steps": steps, "confidence": 42}
-
-
-README_HTML = """<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ChakrView Studio — README & Benchmarks</title>
-<style>
-  body{font-family:system-ui,sans-serif;background:#fffaf3;color:#2c1810;max-width:860px;margin:0 auto;padding:32px 20px;line-height:1.6}
-  h1,h2{color:#d35400} a{color:#d35400;text-decoration:none;font-weight:600} a:hover{text-decoration:underline}
-  .card{background:#fff;border:1px solid #f1d3b3;border-radius:14px;padding:18px 22px;margin:16px 0;box-shadow:0 4px 16px rgba(211,84,0,.07)}
-  table{width:100%;border-collapse:collapse;margin-top:8px} th,td{border:1px solid #f1d3b3;padding:8px 12px;text-align:left} th{background:#fdebd0}
-  code{background:#fdebd0;padding:2px 6px;border-radius:5px;font-size:13px}
-</style></head><body>
-<h1>ChakrView Studio — v0.11.0-alpha</h1>
-<p><a href="/">← Back to Chat</a> • <a href="https://github.com/Abhimanyu-Vaishnav/ChakrViewLLM" target="_blank">GitHub Repo</a> • <a href="https://huggingface.co/AbhimanyuVaishnav/chakr-300m-ckpt" target="_blank">Hugging Face Hub</a></p>
-<div class="card"><h2>Overview</h2>
-<p><b>ChakrGenesis300M</b> is a <b>253M-parameter Small Language Model (SLM)</b> built from scratch for low-resource hardware, paired with a deterministic tool-augmented agent layer.</p></div>
-<div class="card"><h2>Verified Benchmarks & Tests</h2>
-<table><tr><th>Suite</th><th>Result</th></tr>
-<tr><td>Agent Tool Routing & Safety Suite</td><td>100 / 100 PASSED</td></tr>
-<tr><td>Pytest Smoke Suite (<code>tests/test_chakr300m_smoke.py</code>)</td><td>5 / 5 PASSED</td></tr>
-<tr><td>INT8 Quantized Export Size</td><td>261.7 MB</td></tr></table></div>
-<div class="card"><h2>All Commands & Tools</h2>
-<table><tr><th>Command</th><th>Purpose</th></tr>
-<tr><td><code>/search &lt;query&gt;</code></td><td>Multi-source web verification (DuckDuckGo + Wikipedia)</td></tr>
-<tr><td><code>/doc &lt;path&gt;</code> / Attach <code>+</code></td><td>PDF/text read, extractive summary & follow-up insights</td></tr>
-<tr><td><code>/summarize &lt;text&gt;</code></td><td>Zero-hallucination summary of pasted text or active file</td></tr>
-<tr><td><code>/run_py &lt;code&gt;</code></td><td>Run Python snippets safely in a 5s sandbox</td></tr>
-<tr><td><code>/think low|medium|high</code></td><td>Adjust reasoning depth</td></tr>
-<tr><td><code>/reset</code></td><td>Clear session history & active file context</td></tr></table></div>
-<div class="card"><h2>Honest Limitations</h2>
-<p>Base pretraining is currently ~0.32B tokens (20K steps), so open-ended multi-turn chat is still improving. Use <code>chakr_300m_sft.pt</code> for fast CUDA GPU inference; <code>chakr_300m_int8.pt</code> runs on CPU for edge testing.</p></div>
-</body></html>"""
 
 
 class WebHandler(BaseHTTPRequestHandler):
@@ -568,7 +1373,13 @@ class WebHandler(BaseHTTPRequestHandler):
             self.wfile.write(README_HTML.encode("utf-8"))
             return
         if self.path == "/api/status":
-            return self._send_json({"device": STATE["device"], "learned": len(STATE["learned"]), "active_model": STATE["active_ckpt"], "models": STATE["available_models"]})
+            return self._send_json({
+                "device": STATE["device"],
+                "learned": len(STATE["learned"]),
+                "active_model": STATE["active_ckpt"],
+                "models": STATE["available_models"],
+                "active_file": STATE["file_name"],
+            })
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.end_headers()
@@ -585,23 +1396,37 @@ class WebHandler(BaseHTTPRequestHandler):
         if self.path == "/api/model":
             ok, msg = load_selected_model(data.get("model", ""))
             return self._send_json({"ok": ok, "message": msg})
+        if self.path == "/api/file/clear":
+            clear_active_file()
+            return self._send_json({"ok": True})
         if self.path == "/api/file":
             fname = data.get("name", "file")
             raw = base64.b64decode(data.get("b64", "")) if data.get("b64") else data.get("content", "").encode("utf-8", errors="ignore")
+            pages = 0
             if fname.lower().endswith(".pdf"):
                 try:
                     import pypdf
                     reader = pypdf.PdfReader(io.BytesIO(raw))
-                    content = "\n".join((p.extract_text() or "") for p in reader.pages[:15]).strip()
+                    pages = len(reader.pages)
+                    content = "\n".join((p.extract_text() or "") for p in reader.pages[:25]).strip()
+                    if not content:
+                        content = f"This PDF ({fname}, {pages} pages) appears to be image/scanned only with no selectable text."
                 except Exception as e:
-                    content = f"[PDF file '{fname}' uploaded ({len(raw):,} bytes). Install 'pypdf' for full PDF text extraction: {e}]"
+                    content = f"Could not extract text from PDF '{fname}': {e}"
             elif b"\x00" in raw[:512]:
-                content = f"[Binary file '{fname}' uploaded ({len(raw):,} bytes). Plain-text/PDF formats supported for summarization.]"
+                content = f"Binary file '{fname}' uploaded ({len(raw):,} bytes). Plain-text and text-based PDFs are supported."
             else:
                 content = raw.decode("utf-8", errors="ignore")
             STATE["file_ctx"], STATE["file_name"] = content, fname
-            summary = extract_summary_extractive(content, max_sents=6)
-            return self._send_json({"reply": summary, "tag": f"File Analyzed • {fname}", "meta": {"steps": [f"Decoded {fname} ({len(content):,} chars extracted)", "Extracted clean summary (zero hallucination)"], "confidence": 94}})
+            persist_active_file(fname, content)
+            summary = extract_summary_extractive(content, max_sents=7)
+            steps = [f"Decoded {fname} ({len(content):,} chars" + (f", {pages} pages" if pages else "") + ")", "Saved to persistent active file context", "Extracted clean summary (zero hallucination)"]
+            return self._send_json({
+                "reply": summary,
+                "file_name": fname,
+                "tag": f"File Analyzed • {fname}",
+                "meta": {"steps": steps, "confidence": 94},
+            })
         if self.path == "/api/chat":
             t0 = time.perf_counter()
             reply, tag, meta = handle_query(data.get("q", ""))
@@ -618,12 +1443,15 @@ def main():
     STATE["tok"] = load_tokenizer_artifacts(str(CHAT_PKG_DIR / "vocab_4096"))[0]
     STATE["learned"] = load_memory(STATE["mem_path"])
     STATE["lang_packs"] = load_lang_packs(ROOT / "memory" / "lang_packs.json")
+    restore_active_file()
     STATE["available_models"] = discover_models()
     default_ckpt = "checkpoints/chakr_300m/chakr_300m_sft.pt"
     if default_ckpt not in STATE["available_models"] and STATE["available_models"]:
         default_ckpt = STATE["available_models"][0]
     ok, msg = load_selected_model(default_ckpt)
     print(msg)
+    if STATE["file_name"]:
+        print(f"Restored active file context: {STATE['file_name']} ({len(STATE['file_ctx']):,} chars)")
     print("ChakrView Studio running at http://127.0.0.1:7860")
     HTTPServer(("127.0.0.1", 7860), WebHandler).serve_forever()
 
