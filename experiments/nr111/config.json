@@ -1,0 +1,25 @@
+{
+  "experiment": "NR-111",
+  "mode": "RELEVANCE_GATE_RECOVERY",
+  "parent_checkpoint": "checkpoints/nr107/chakr_38m_nr107_best.pt",
+  "parent_sha256": "16bdb2d9d23f1fe52b75964fa5cf6d9ef3e3ffe2e4f5eb7f900eca480d0cb71e",
+  "trainable_modules": ["relevance_gate", "copy_head.gate_proj"],
+  "frozen_modules": ["backbone", "copy_head.q_proj", "copy_head.k_proj"],
+  "learning_rate": 2e-5,
+  "relevance_loss_weight": 0.25,
+  "gate_loss_weight": 0.25,
+  "batch_size": 4,
+  "grad_accum_steps": 4,
+  "max_epochs": 3,
+  "max_seq_len": 256,
+  "seed": 11101,
+  "dataset_dir": "data/sft/nr110",
+  "expected_vram_mb": 750,
+  "acceptance_targets": {
+    "abstention_min": 40,
+    "correction_min": 135,
+    "multi_entity_min": 125,
+    "immediate_copy_min": 125,
+    "nr093_min": 40
+  }
+}

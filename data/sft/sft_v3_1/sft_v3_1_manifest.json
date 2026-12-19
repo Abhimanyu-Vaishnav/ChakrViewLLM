@@ -1,0 +1,62 @@
+{
+  "mission": "NR-064",
+  "dataset_name": "SFT V3.1 Quality-First",
+  "total_accepted_dialogues": 7297,
+  "quarantined_duplicates_or_invalid": 22703,
+  "splits": {
+    "test": {
+      "dialogues": 364,
+      "single_turn_dialogues": 364,
+      "multi_turn_dialogues": 0,
+      "unique_families": 364,
+      "total_tokens": 24311,
+      "active_supervised_tokens": 8376,
+      "active_token_ratio_pct": 34.45,
+      "eos_supervision_rate_pct": 100.0,
+      "languages": {
+        "en": 226,
+        "hi": 111,
+        "hinglish": 18,
+        "sa": 9
+      }
+    },
+    "val": {
+      "dialogues": 364,
+      "single_turn_dialogues": 364,
+      "multi_turn_dialogues": 0,
+      "unique_families": 364,
+      "total_tokens": 23998,
+      "active_supervised_tokens": 8548,
+      "active_token_ratio_pct": 35.62,
+      "eos_supervision_rate_pct": 100.0,
+      "languages": {
+        "en": 210,
+        "hi": 98,
+        "sa": 14,
+        "hinglish": 42
+      }
+    },
+    "train": {
+      "dialogues": 6569,
+      "single_turn_dialogues": 6569,
+      "multi_turn_dialogues": 0,
+      "unique_families": 6569,
+      "total_tokens": 433466,
+      "active_supervised_tokens": 152068,
+      "active_token_ratio_pct": 35.08,
+      "eos_supervision_rate_pct": 100.0,
+      "languages": {
+        "hi": 1960,
+        "en": 3805,
+        "hinglish": 563,
+        "sa": 241
+      }
+    }
+  },
+  "leakage_audit": {
+    "train_val_family_overlap": 0,
+    "train_test_family_overlap": 0,
+    "train_val_exact_hash_overlap": 0,
+    "train_val_root_prompt_overlap": 0
+  }
+}

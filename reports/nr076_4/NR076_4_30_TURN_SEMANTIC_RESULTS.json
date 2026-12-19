@@ -1,0 +1,128 @@
+{
+  "neural": {
+    "pass": 2,
+    "total": 6,
+    "probes": [
+      {
+        "probe": "first_project",
+        "lbl": "[Neural]",
+        "ans": "Your name is Arjun and your favorite color is purp",
+        "ok": false
+      },
+      {
+        "probe": "second_project",
+        "lbl": "[Neural]",
+        "ans": "I se anythrologist located in Chennai.",
+        "ok": false
+      },
+      {
+        "probe": "corrected_name",
+        "lbl": "[Neural]",
+        "ans": ": I se anythrologist located in Chennai.",
+        "ok": false
+      },
+      {
+        "probe": "location",
+        "lbl": "[Neural]",
+        "ans": "I se anythrologist is purple.",
+        "ok": false
+      },
+      {
+        "probe": "ambiguous",
+        "lbl": "[Neural]",
+        "ans": "I se anythrologist located in Chennai.",
+        "ok": true
+      },
+      {
+        "probe": "unrelated",
+        "lbl": "[Neural]",
+        "ans": "I cannot provide 9 and remainder .",
+        "ok": true
+      }
+    ]
+  },
+  "memory": {
+    "pass": 2,
+    "total": 6,
+    "probes": [
+      {
+        "probe": "first_project",
+        "lbl": "[Memory+Neural]",
+        "ans": "You live in bounds of 18 and a remainder of 0.",
+        "ok": false
+      },
+      {
+        "probe": "second_project",
+        "lbl": "[Memory+Neural]",
+        "ans": "You live in bounds of 18 and a remainder of 0.",
+        "ok": false
+      },
+      {
+        "probe": "corrected_name",
+        "lbl": "[Memory+Neural]",
+        "ans": "You live in bounds of 18 and a remainder of 0.",
+        "ok": false
+      },
+      {
+        "probe": "location",
+        "lbl": "[Memory+Neural]",
+        "ans": "You live in bounds of 18 and a remainder of 0.",
+        "ok": false
+      },
+      {
+        "probe": "ambiguous",
+        "lbl": "[Memory+Neural]",
+        "ans": "You live in bounds of 18 and a remainder of 0.",
+        "ok": true
+      },
+      {
+        "probe": "unrelated",
+        "lbl": "[Memory+Neural]",
+        "ans": "You live in bounds of 18 and a remainder of 0.",
+        "ok": true
+      }
+    ]
+  },
+  "hybrid": {
+    "pass": 6,
+    "total": 6,
+    "probes": [
+      {
+        "probe": "first_project",
+        "lbl": "[FactStore]",
+        "ans": "ZETA-401",
+        "ok": true
+      },
+      {
+        "probe": "second_project",
+        "lbl": "[FactStore]",
+        "ans": "OMEGA-902",
+        "ok": true
+      },
+      {
+        "probe": "corrected_name",
+        "lbl": "[FactStore]",
+        "ans": "कुणाल",
+        "ok": true
+      },
+      {
+        "probe": "location",
+        "lbl": "[FactStore]",
+        "ans": "Jaipur",
+        "ok": true
+      },
+      {
+        "probe": "ambiguous",
+        "lbl": "[Neural Fallback]",
+        "ans": "You live in bounds of 18 and a remainder of 0.",
+        "ok": true
+      },
+      {
+        "probe": "unrelated",
+        "lbl": "[Neural Fallback]",
+        "ans": "You live in bounds of 18 and a remainder of 0.",
+        "ok": true
+      }
+    ]
+  }
+}

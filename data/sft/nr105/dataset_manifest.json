@@ -1,0 +1,51 @@
+{
+  "seed": 10501,
+  "splits": {
+    "train": {
+      "count": 2000,
+      "sha256": "f90406325d1fc957c691cb7b5a4c9a1a6cc4105d233aec7b51be9dd0d1cb2411",
+      "categories": {
+        "delayed_recall": 490,
+        "abstention": 288,
+        "correction": 245,
+        "replay_natural_conv": 287,
+        "instruction_constraint": 30,
+        "multi_entity": 262,
+        "immediate_copy": 248,
+        "greeting": 29,
+        "follow_up": 33,
+        "3turn_retention": 25,
+        "5turn_retention": 31,
+        "10turn_retention": 32
+      }
+    },
+    "validation": {
+      "count": 300,
+      "sha256": "fc4133eade2b813c06a51788bffddb859eabd3b498aea14c13f4fd4770b30993",
+      "categories": {
+        "correction": 57,
+        "immediate_copy": 42,
+        "delayed_recall": 70,
+        "replay_natural_conv": 48,
+        "multi_entity": 39,
+        "abstention": 44
+      }
+    },
+    "test": {
+      "count": 300,
+      "sha256": "fee276f0be0beeb9995ac59bed005a8baafd8761bc9a3960a7a4041a820473a3",
+      "categories": {
+        "delayed_recall": 90,
+        "immediate_copy": 30,
+        "correction": 30,
+        "multi_entity": 30,
+        "abstention": 30,
+        "replay_natural_conv": 90
+      }
+    }
+  },
+  "leakage_check": {
+    "nr093_exact_overlap": 0,
+    "nr097_test_exact_overlap": 0
+  }
+}

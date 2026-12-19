@@ -1,0 +1,24 @@
+{
+  "experiment": "NR-107",
+  "mode": "BALANCED_COPY_CORRECTION_ABSTENTION_RECOVERY",
+  "parent_checkpoint": "checkpoints/nr097/chakr_38m_nr097_best.pt",
+  "parent_sha256": "ca2a6702fd3c8fbe58c0b45709b65f9ab58bc91b6fc6216acca4bc426baaca6f",
+  "freeze_backbone": true,
+  "max_epochs": 3,
+  "learning_rate": 2e-5,
+  "gate_loss_weight": 0.25,
+  "superseded_loss_weight": 0.10,
+  "batch_size": 4,
+  "grad_accum_steps": 4,
+  "max_seq_len": 256,
+  "seed": 10701,
+  "output_checkpoint_dir": "checkpoints/nr107",
+  "output_log_dir": "logs/nr107",
+  "dataset_dir": "data/sft/nr107",
+  "acceptance_gates": {
+    "abstention_min": 40,
+    "correction_min": 120,
+    "nr093_min": 40,
+    "max_regression_pp": 5.0
+  }
+}

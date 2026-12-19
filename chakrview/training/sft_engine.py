@@ -54,6 +54,7 @@ class SFTConfig:
     allow_exploratory_opt_in: bool = False
     enforce_trust_gate: bool = True
     strip_prompt_delimiters: bool = True
+    model_arch: str = "ChakrGenesis38M"
 
 
 class SFTDataset:
@@ -247,7 +248,15 @@ class SFTExperimentEngine:
 
         # Model and Optimizer setup
         self.device = torch.device(config.device)
-        self.model = ChakrMicro(ModelConfig(max_seq_len=512)).to(self.device)
+        if getattr(self.config, "model_arch", "ChakrGenesis38M") == "ChakrGenesis38M":
+            import sys
+            hf_pkg = str(Path(self.config.repo_root) / "artifacts" / "huggingface" / "chakrview-conversational-alpha")
+            if hf_pkg not in sys.path:
+                sys.path.insert(0, hf_pkg)
+            from modeling_chakrgenesis import Genesis38MConfig, ChakrGenesis38M
+            self.model = ChakrGenesis38M(Genesis38MConfig(max_seq_len=self.config.max_seq_len)).to(self.device)
+        else:
+            self.model = ChakrMicro(ModelConfig(max_seq_len=512)).to(self.device)
         self.optimizer = optim.AdamW(
             self.model.parameters(), lr=config.learning_rate, weight_decay=config.weight_decay
         )

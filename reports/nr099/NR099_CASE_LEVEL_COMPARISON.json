@@ -1,0 +1,44 @@
+{
+  "status": "NR099_DIAGNOSTIC_ONLY — TRAINING_NOT_LAUNCHED",
+  "heldout_1000_reconciliation": {
+    "checkpoint": "checkpoints/nr097/chakr_38m_nr097_best.pt",
+    "ckpt_sha256": "ca2a6702fd3c8fbe58c0b45709b65f9ab58bc91b6fc6216acca4bc426baaca6f",
+    "nr097_canonical": {
+      "passed": 441,
+      "total": 1000,
+      "by_category": {
+        "immediate_copy": 129,
+        "correction": 129,
+        "multi_entity": 126,
+        "abstention": 45,
+        "delayed_recall": 12
+      }
+    },
+    "nr098_forensic": {
+      "passed": 400,
+      "total": 1000,
+      "by_category": {
+        "immediate_copy": 100,
+        "correction": 129,
+        "multi_entity": 122,
+        "abstention": 31,
+        "delayed_recall": 18
+      }
+    },
+    "disagreement_causes": {
+      "prompt_differences": "evaluate_nr097.py prepends BOS [0]; run_nr098_audit.py omitted [0]",
+      "scoring_differences": "evaluate_nr097.py uses keyword match for abstention; run_nr098_audit.py used exact target_response substring match",
+      "generation_differences": "evaluate_nr097.py uses model.generate_greedy; run_nr098_audit.py used a manual forward loop"
+    }
+  },
+  "nr093_reconciliation": {
+    "nr092_ep3_sha256": "7aae1ca75e8f0e445d5ab309ec77efe14ca3b2e8f9ee1d7eb5fbefeb814aa763",
+    "nr093_canonical_nr092_ep3": "29/200",
+    "nr098_forensic_nr092_ep3": "13/200",
+    "nr098_forensic_nr097_best": "13/200",
+    "disagreement_causes": {
+      "scoring_differences": "run_nr098_audit.py scored all 25 natural_conv (expected=None) as FAIL and checked 'abstain' literally for abstention",
+      "prompt_differences": "run_nr093_audit.py used ConversationManager.build_prompt_ids(include_summary=False) with BOS [0]; run_nr098_audit.py used raw 'User:' without BOS [0]"
+    }
+  }
+}

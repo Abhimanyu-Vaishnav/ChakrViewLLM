@@ -1,0 +1,24 @@
+{
+  "experiment": "NR-102",
+  "mode": "CONTROLLED_SFT_COPY_GATE_RECOVERY",
+  "parent_checkpoint": "checkpoints/nr097/chakr_38m_nr097_best.pt",
+  "parent_sha256": "ca2a6702fd3c8fbe58c0b45709b65f9ab58bc91b6fc6216acca4bc426baaca6f",
+  "max_epochs": 3,
+  "learning_rate": 2e-5,
+  "gate_loss_weight": 0.5,
+  "batch_size": 4,
+  "grad_accum_steps": 4,
+  "max_seq_len": 256,
+  "seed": 10201,
+  "replay_ratio": 0.30,
+  "output_checkpoint_dir": "checkpoints/nr102",
+  "output_log_dir": "logs/nr102",
+  "dataset_dir": "data/sft/nr102",
+  "report_dir": "reports/nr102",
+  "acceptance_criteria": {
+    "nr097_delayed_recall_min": 100,
+    "nr093_exact_match_min": 40,
+    "nr093_abstention_min": 12,
+    "max_regression_pp": 5.0
+  }
+}

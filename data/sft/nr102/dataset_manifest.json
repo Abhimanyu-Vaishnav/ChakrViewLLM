@@ -1,0 +1,57 @@
+{
+  "seed": 10201,
+  "splits": {
+    "train": {
+      "count": 2000,
+      "sha256": "6841ffa5b8ed75e7a7a230ff4fa5d3e16b94aeb66ae858165239a0d4858116f3",
+      "categories": {
+        "delayed_recall": 600,
+        "immediate_copy": 200,
+        "correction": 200,
+        "multi_entity": 200,
+        "abstention": 200,
+        "replay_natural_conv": 600
+      },
+      "gate_modes": {
+        "copy": 1200,
+        "vocab": 800
+      }
+    },
+    "validation": {
+      "count": 300,
+      "sha256": "00a9696a2161dc0ff17bbb819ceeea31ee8f0d5c4a2e507a705ffd1de53a7133",
+      "categories": {
+        "delayed_recall": 90,
+        "immediate_copy": 30,
+        "correction": 30,
+        "multi_entity": 30,
+        "abstention": 30,
+        "replay_natural_conv": 90
+      },
+      "gate_modes": {
+        "copy": 180,
+        "vocab": 120
+      }
+    },
+    "test": {
+      "count": 300,
+      "sha256": "fee276f0be0beeb9995ac59bed005a8baafd8761bc9a3960a7a4041a820473a3",
+      "categories": {
+        "delayed_recall": 90,
+        "immediate_copy": 30,
+        "correction": 30,
+        "multi_entity": 30,
+        "abstention": 30,
+        "replay_natural_conv": 90
+      },
+      "gate_modes": {
+        "copy": 180,
+        "vocab": 120
+      }
+    }
+  },
+  "leakage_check": {
+    "nr093_exact_overlap": 0,
+    "nr097_test_exact_overlap": 0
+  }
+}

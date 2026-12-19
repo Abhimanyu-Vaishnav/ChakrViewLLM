@@ -1,0 +1,63 @@
+{
+  "seed": 10701,
+  "splits": {
+    "train": {
+      "count": 2000,
+      "sha256": "388f5a5a02e03ef05ce58b67bac0bc7299961d41edcade2ce6c4bc5500e21503",
+      "categories": {
+        "abstention": 828,
+        "10turn_retention": 31,
+        "follow_up": 20,
+        "correction": 637,
+        "greeting": 29,
+        "delayed_recall": 131,
+        "5turn_retention": 33,
+        "multi_entity": 128,
+        "immediate_copy": 123,
+        "3turn_retention": 22,
+        "instruction_constraint": 18
+      },
+      "gate_modes": {
+        "vocab": 828,
+        "copy": 1172
+      },
+      "superseded_count": 500
+    },
+    "validation": {
+      "count": 300,
+      "sha256": "c2043115978dddbb640bf31cb01cfc3ec39ddfe7a0a54f17d5ef536839d4d2d1",
+      "categories": {
+        "correction": 98,
+        "abstention": 131,
+        "multi_entity": 25,
+        "immediate_copy": 26,
+        "delayed_recall": 20
+      },
+      "gate_modes": {
+        "copy": 169,
+        "vocab": 131
+      },
+      "superseded_count": 75
+    },
+    "test": {
+      "count": 300,
+      "sha256": "b63d8aacc643d82c74915692f0d7582d9b234864843a6a6b3be6b86f1ff7b70d",
+      "categories": {
+        "correction": 97,
+        "multi_entity": 32,
+        "abstention": 125,
+        "immediate_copy": 26,
+        "delayed_recall": 20
+      },
+      "gate_modes": {
+        "copy": 175,
+        "vocab": 125
+      },
+      "superseded_count": 75
+    }
+  },
+  "leakage_check": {
+    "nr093_exact_overlap": 0,
+    "nr097_test_exact_overlap": 0
+  }
+}
