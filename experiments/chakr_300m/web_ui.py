@@ -70,7 +70,10 @@ HTML_PAGE = """<!doctype html>
   }
   *{box-sizing:border-box}
   body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text);height:100vh;display:flex;overflow:hidden;transition:background .25s,color .25s}
-  aside{width:240px;background:var(--sidebar);border-right:1px solid var(--border);display:flex;flex-direction:column;padding:12px;gap:10px}
+  aside{width:205px;background:var(--sidebar);border-right:1px solid var(--border);display:flex;flex-direction:column;padding:10px;gap:8px;transition:width .22s ease,padding .22s ease,opacity .2s ease;overflow:hidden;flex-shrink:0}
+  aside.collapsed{width:0;padding:0;border-right:none;opacity:0}
+  .icon-btn{background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:9px;width:34px;height:34px;display:inline-flex;align-items:center;justify-content:center;font-size:15px;cursor:pointer;transition:all .18s}
+  .icon-btn:hover{border-color:var(--accent);color:var(--accent2);transform:translateY(-1px)}
   .new-btn{background:var(--user-bg);color:#fff;border:none;border-radius:10px;padding:10px;font-weight:600;cursor:pointer;box-shadow:var(--shadow)}
   #histList{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:6px}
   .h-item{padding:9px 10px;border-radius:8px;font-size:13px;cursor:pointer;border:1px solid transparent;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text)}
@@ -119,7 +122,7 @@ HTML_PAGE = """<!doctype html>
 </aside>
 <div class="shell">
 <header>
-  <div class="brand"><div class="dot"></div><h1>ChakrView Studio</h1><span class="badge" id="devBadge">Loading...</span></div>
+  <div class="brand"><button class="icon-btn" onclick="toggleSidebar()" title="Toggle History">☰</button><div class="dot"></div><h1>ChakrView Studio</h1><span class="badge" id="devBadge">Loading...</span></div>
   <div class="controls">
     <select id="modelSel" onchange="switchModel(this.value)"></select>
     <select id="thinkSel" onchange="setThink(this.value)">
@@ -127,7 +130,7 @@ HTML_PAGE = """<!doctype html>
       <option value="medium" selected>Think: Medium</option>
       <option value="high">Think: High</option>
     </select>
-    <button class="chip" id="themeBtn" onclick="toggleTheme()">Dark Mode</button>
+    <button class="icon-btn" id="themeBtn" onclick="toggleTheme()" title="Toggle Dark/Light Theme">🌙</button>
   </div>
 </header>
 <main>
@@ -179,17 +182,26 @@ function pushMsg(cls,text,tag,origQ,meta){
   if(cls==='user' && s.title==='New Chat') s.title=text.slice(0,28);
   s.msgs.push({cls,text,tag,origQ,meta}); saveSessions();
 }
+function toggleSidebar(){
+  document.querySelector('aside').classList.toggle('collapsed');
+}
 function toggleTheme(){
   const html=document.documentElement;
   const next=html.getAttribute('data-theme')==='light'?'dark':'light';
   html.setAttribute('data-theme',next);
-  document.getElementById('themeBtn').textContent=next==='light'?'Dark Mode':'Light Mode';
+  document.getElementById('themeBtn').textContent=next==='light'?'🌙':'☀️';
 }
 async function loadStatus(){
-  const d=await (await fetch('/api/status')).json();
-  document.getElementById('devBadge').textContent=`${d.device.toUpperCase()} • ${d.learned} facts`;
-  mSel.innerHTML='';
-  d.models.forEach(m=>{const o=document.createElement('option'); o.value=m; o.textContent=m; if(m===d.active_model) o.selected=true; mSel.appendChild(o);});
+  try{
+    const d=await (await fetch('/api/status')).json();
+    document.getElementById('devBadge').textContent=`${d.device.toUpperCase()} • ${d.learned} facts`;
+    mSel.innerHTML='';
+    const list=(d.models && d.models.length)?d.models:[d.active_model||'No models found'];
+    list.forEach(m=>{
+      const o=document.createElement('option'); o.value=m; o.textContent=m.split('/').pop();
+      if(m===d.active_model) o.selected=true; mSel.appendChild(o);
+    });
+  }catch(e){document.getElementById('devBadge').textContent='Offline';}
 }
 loadStatus();
 if(sessions.length) openChat(sessions[0].id); else newChat();
