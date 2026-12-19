@@ -145,12 +145,9 @@ HTML_PAGE = r"""<!doctype html>
     -webkit-font-smoothing: antialiased;
   }
 
-  /* Custom Theme Scrollbars */
-  * { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
-  ::-webkit-scrollbar { width: 6px; height: 6px; }
-  ::-webkit-scrollbar-track { background: transparent; }
-  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 999px; }
-  ::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+  /* Hidden Scrollbars (smooth scroll still active) */
+  * { scrollbar-width: none; -ms-overflow-style: none; }
+  ::-webkit-scrollbar { width: 0; height: 0; display: none; }
 
   /* Left History Sidebar */
   aside.left {
@@ -937,15 +934,18 @@ function setAC(v) {
   localStorage.setItem('cv_ac', v);
 }
 function setBG(v) {
-  document.documentElement.style.setProperty('--bg', v);
+  const root = document.documentElement.style;
+  root.setProperty('--bg', v);
+  root.setProperty('--sidebar', `color-mix(in srgb, ${v} 90%, var(--accent) 10%)`);
+  root.setProperty('--panel', `color-mix(in srgb, ${v} 95%, #ffffff 5%)`);
+  root.setProperty('--panel-alt', `color-mix(in srgb, ${v} 88%, var(--accent) 12%)`);
   localStorage.setItem('cv_bg', v);
 }
 function resetColors() {
   localStorage.removeItem('cv_ac');
   localStorage.removeItem('cv_bg');
-  document.documentElement.style.removeProperty('--accent');
-  document.documentElement.style.removeProperty('--accent-hover');
-  document.documentElement.style.removeProperty('--bg');
+  const root = document.documentElement.style;
+  ['--accent','--accent-hover','--bg','--sidebar','--panel','--panel-alt'].forEach(k => root.removeProperty(k));
   const dark = document.documentElement.getAttribute('data-theme') === 'dark';
   document.getElementById('acPick').value = dark ? '#f5a65b' : '#d97706';
   document.getElementById('bgPick').value = dark ? '#16100c' : '#fffaf4';
