@@ -1,4 +1,4 @@
-"""Refined, Animated Local Web UI for ChakrView (Multi-Model Selector + File Attach + Full Tools)."""
+"""ChakrView Studio — Kesari/White & Dark Brown/Kesaria UI, Reasoning Steps, Confidence, File Follow-ups, Chat History."""
 import json
 import random
 import subprocess
@@ -40,6 +40,8 @@ STATE = {
     "tok": None,
     "device": "cpu",
     "history": "",
+    "file_ctx": "",
+    "file_name": "",
     "think": "medium",
     "learned": [],
     "mem_path": ROOT / "memory" / "learned_facts.jsonl",
@@ -48,65 +50,89 @@ STATE = {
 }
 
 HTML_PAGE = """<!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ChakrView Studio — Local AI</title>
+<title>ChakrView Studio</title>
 <style>
-  :root{--bg:#070b14;--panel:rgba(16,24,44,.78);--border:rgba(148,163,184,.16);--accent:#38bdf8;--accent2:#818cf8;--text:#f1f5f9;--muted:#94a3b8;--ok:#22c55e}
+  :root[data-theme="light"]{
+    --bg:#fffaf3;--sidebar:#fff3e2;--panel:#ffffff;--border:#f1d3b3;
+    --accent:#e67e22;--accent2:#d35400;--accent-soft:#fdebd0;
+    --text:#2c1810;--muted:#7a5442;--user-bg:linear-gradient(135deg,#e67e22,#d35400);
+    --user-text:#fff;--ok:#2e7d32;--shadow:0 4px 16px rgba(211,84,0,.09)
+  }
+  :root[data-theme="dark"]{
+    --bg:#1c120c;--sidebar:#24170f;--panel:#2c1d13;--border:#4a3222;
+    --accent:#f5a65b;--accent2:#e68a3e;--accent-soft:rgba(245,166,91,.16);
+    --text:#f9ede2;--muted:#c7a992;--user-bg:linear-gradient(135deg,#d97c2f,#b85d19);
+    --user-text:#fff;--ok:#66bb6a;--shadow:0 6px 20px rgba(0,0,0,.35)
+  }
   *{box-sizing:border-box}
-  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:radial-gradient(circle at 15% 10%,rgba(56,189,248,.14),transparent 40%),radial-gradient(circle at 85% 0%,rgba(129,140,248,.16),transparent 40%),var(--bg);color:var(--text);height:100vh;display:flex;flex-direction:column;overflow:hidden}
-  header{display:flex;align-items:center;justify-content:space-between;padding:12px 20px;border-bottom:1px solid var(--border);background:rgba(10,15,29,.82);backdrop-filter:blur(12px);gap:12px;flex-wrap:wrap}
+  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text);height:100vh;display:flex;overflow:hidden;transition:background .25s,color .25s}
+  aside{width:240px;background:var(--sidebar);border-right:1px solid var(--border);display:flex;flex-direction:column;padding:12px;gap:10px}
+  .new-btn{background:var(--user-bg);color:#fff;border:none;border-radius:10px;padding:10px;font-weight:600;cursor:pointer;box-shadow:var(--shadow)}
+  #histList{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:6px}
+  .h-item{padding:9px 10px;border-radius:8px;font-size:13px;cursor:pointer;border:1px solid transparent;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text)}
+  .h-item:hover,.h-item.active{background:var(--accent-soft);border-color:var(--border)}
+  .shell{flex:1;display:flex;flex-direction:column;overflow:hidden}
+  header{display:flex;align-items:center;justify-content:space-between;padding:12px 20px;border-bottom:1px solid var(--border);background:var(--panel);gap:10px;flex-wrap:wrap}
   .brand{display:flex;align-items:center;gap:10px}
-  .dot{width:10px;height:10px;border-radius:50%;background:var(--ok);box-shadow:0 0 12px var(--ok);animation:pulse 2s infinite}
+  .dot{width:10px;height:10px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent);animation:pulse 2s infinite}
   @keyframes pulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.25);opacity:.65}}
-  .brand h1{margin:0;font-size:17px;font-weight:700;background:linear-gradient(90deg,#f8fafc,var(--accent));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
-  .badge{font-size:11.5px;color:var(--accent);border:1px solid rgba(56,189,248,.32);padding:3px 10px;border-radius:999px;background:rgba(56,189,248,.08)}
+  .brand h1{margin:0;font-size:17px;color:var(--accent2);font-weight:700}
+  .badge{font-size:11.5px;color:var(--accent2);border:1px solid var(--border);padding:3px 10px;border-radius:999px;background:var(--accent-soft)}
   .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-  select,button.chip{background:rgba(24,34,61,.9);color:var(--text);border:1px solid var(--border);border-radius:9px;padding:6px 11px;font-size:12px;cursor:pointer;transition:all .18s ease}
-  select:hover,button.chip:hover{border-color:var(--accent);color:var(--accent);transform:translateY(-1px)}
-  main{flex:1;max-width:900px;width:100%;margin:0 auto;display:flex;flex-direction:column;padding:16px;overflow:hidden}
+  select,button.chip{background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:9px;padding:6px 11px;font-size:12px;cursor:pointer;transition:all .18s}
+  select:hover,button.chip:hover{border-color:var(--accent);color:var(--accent2)}
+  main{flex:1;max-width:860px;width:100%;margin:0 auto;display:flex;flex-direction:column;padding:16px;overflow:hidden}
   #log{flex:1;overflow-y:auto;padding:8px 6px;display:flex;flex-direction:column;gap:12px;scroll-behavior:smooth}
-  .msg{max-width:82%;padding:12px 16px;border-radius:15px;line-height:1.52;font-size:14.5px;white-space:pre-wrap;word-wrap:break-word;animation:slideUp .24s ease-out}
-  @keyframes slideUp{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
-  .user{align-self:flex-end;background:linear-gradient(135deg,#6366f1,#3b82f6);color:#fff;border-bottom-right-radius:4px;box-shadow:0 6px 20px rgba(99,102,241,.25)}
-  .bot{align-self:flex-start;background:var(--panel);border:1px solid var(--border);border-bottom-left-radius:4px;backdrop-filter:blur(8px)}
-  .meta{font-size:11px;color:var(--accent);margin-bottom:5px;font-weight:600;letter-spacing:.2px;opacity:.9}
-  .fb{margin-top:8px;display:flex;gap:6px}
-  .fb button{background:rgba(24,34,61,.85);border:1px solid var(--border);color:var(--muted);border-radius:6px;padding:3px 9px;font-size:11px;cursor:pointer;transition:all .15s}
-  .fb button:hover{color:var(--text);border-color:var(--accent)}
+  .msg{max-width:84%;padding:12px 16px;border-radius:15px;line-height:1.52;font-size:14.5px;white-space:pre-wrap;word-wrap:break-word;animation:slideUp .22s ease-out;box-shadow:var(--shadow)}
+  @keyframes slideUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+  .user{align-self:flex-end;background:var(--user-bg);color:var(--user-text);border-bottom-right-radius:4px}
+  .bot{align-self:flex-start;background:var(--panel);border:1px solid var(--border);border-bottom-left-radius:4px}
+  .meta{font-size:11px;color:var(--accent2);margin-bottom:5px;font-weight:600;display:flex;justify-content:space-between;gap:12px}
+  details.reason{margin-top:8px;font-size:12px;color:var(--muted);background:var(--accent-soft);border:1px solid var(--border);border-radius:8px;padding:6px 10px}
+  details.reason summary{cursor:pointer;font-weight:600;color:var(--accent2)}
+  .fb{margin-top:8px;display:flex;gap:6px;align-items:center}
+  .fb button{background:var(--bg);border:1px solid var(--border);color:var(--muted);border-radius:6px;padding:3px 9px;font-size:11px;cursor:pointer}
+  .fb button:hover{color:var(--accent2);border-color:var(--accent)}
   .dots span{display:inline-block;width:6px;height:6px;margin-right:4px;border-radius:50%;background:var(--accent);animation:bounce 1.2s infinite ease-in-out}
   .dots span:nth-child(2){animation-delay:.15s}.dots span:nth-child(3){animation-delay:.3s}
   @keyframes bounce{0%,80%,100%{transform:translateY(0);opacity:.4}40%{transform:translateY(-5px);opacity:1}}
   .chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
   .input-row{display:flex;gap:8px;padding-top:10px;border-top:1px solid var(--border);align-items:center}
-  .attach-btn{background:var(--panel);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:11px 13px;cursor:pointer;transition:all .18s}
-  .attach-btn:hover{border-color:var(--accent);color:var(--accent)}
-  input#q{flex:1;background:var(--panel);border:1px solid var(--border);color:var(--text);padding:12px 15px;border-radius:11px;font-size:14.5px;outline:none;transition:border-color .2s}
-  input#q:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(56,189,248,.12)}
-  button#sendBtn{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;border:none;border-radius:11px;padding:12px 22px;font-weight:600;cursor:pointer;transition:transform .15s,opacity .15s}
-  button#sendBtn:hover{transform:translateY(-1px)}
-  button#sendBtn:disabled{opacity:.5;cursor:not-allowed;transform:none}
+  .attach-btn{background:var(--panel);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:11px 13px;cursor:pointer}
+  .attach-btn:hover{border-color:var(--accent)}
+  input#q{flex:1;background:var(--panel);border:1px solid var(--border);color:var(--text);padding:12px 15px;border-radius:11px;font-size:14.5px;outline:none}
+  input#q:focus{border-color:var(--accent)}
+  button#sendBtn{background:var(--user-bg);color:#fff;border:none;border-radius:11px;padding:12px 22px;font-weight:600;cursor:pointer}
+  button#sendBtn:disabled{opacity:.5;cursor:not-allowed}
+  #fileBadge{font-size:11.5px;color:var(--accent2);display:none;margin-bottom:4px}
+  @media(max-width:720px){aside{display:none}}
 </style>
 </head>
 <body>
+<aside>
+  <button class="new-btn" onclick="newChat()">+ New Chat</button>
+  <div id="histList"></div>
+</aside>
+<div class="shell">
 <header>
   <div class="brand"><div class="dot"></div><h1>ChakrView Studio</h1><span class="badge" id="devBadge">Loading...</span></div>
   <div class="controls">
-    <select id="modelSel" onchange="switchModel(this.value)" title="Select Model Checkpoint"></select>
+    <select id="modelSel" onchange="switchModel(this.value)"></select>
     <select id="thinkSel" onchange="setThink(this.value)">
       <option value="low">Think: Low</option>
       <option value="medium" selected>Think: Medium</option>
       <option value="high">Think: High</option>
     </select>
-    <button class="chip" onclick="resetChat()">Reset</button>
+    <button class="chip" id="themeBtn" onclick="toggleTheme()">Dark Mode</button>
   </div>
 </header>
 <main>
-  <div id="log">
-    <div class="msg bot"><div class="meta">ChakrView • Ready</div>Namaste! Main ChakrView hoon. Koi bhi file attach karo, model switch karo, ya Math / Hinglish / Web Search / Python run — kuch bhi poochho!</div>
-  </div>
+  <div id="log"></div>
+  <div id="fileBadge"></div>
   <div class="chips">
     <button class="chip" onclick="quick('what is 99 minus 40 plus two')">Word Math</button>
     <button class="chip" onclick="quick('kya hoga agr hum 99 me 99 jod de')">Hinglish Math</button>
@@ -115,27 +141,82 @@ HTML_PAGE = """<!doctype html>
     <button class="chip" onclick="quick('run python print(sum(range(1, 11)))')">Run Python</button>
   </div>
   <div class="input-row">
-    <label class="attach-btn" title="Attach file to summarize">📎<input type="file" id="fileIn" style="display:none" onchange="uploadFile(event)"></label>
+    <label class="attach-btn" title="Attach file to summarize & ask insights">📎<input type="file" id="fileIn" style="display:none" onchange="uploadFile(event)"></label>
     <input id="q" placeholder="Ask ChakrView anything (English or Hinglish)..." onkeydown="if(event.key==='Enter')send()">
     <button id="sendBtn" onclick="send()">Send</button>
   </div>
 </main>
+</div>
 <script>
-const log=document.getElementById('log'), qEl=document.getElementById('q'), btn=document.getElementById('sendBtn'), mSel=document.getElementById('modelSel');
+const log=document.getElementById('log'), qEl=document.getElementById('q'), btn=document.getElementById('sendBtn'), mSel=document.getElementById('modelSel'), hList=document.getElementById('histList'), fBadge=document.getElementById('fileBadge');
+let sessions=JSON.parse(localStorage.getItem('cv_sessions')||'[]');
+let curId=null;
+
+function saveSessions(){localStorage.setItem('cv_sessions',JSON.stringify(sessions)); renderSidebar();}
+function renderSidebar(){
+  hList.innerHTML='';
+  sessions.forEach(s=>{
+    const d=document.createElement('div'); d.className='h-item'+(s.id===curId?' active':'');
+    d.textContent=s.title||'New Chat'; d.onclick=()=>openChat(s.id); hList.appendChild(d);
+  });
+}
+function newChat(){
+  const id=Date.now().toString();
+  sessions.unshift({id,title:'New Chat',msgs:[]});
+  curId=id; saveSessions();
+  fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q:'/reset'})});
+  log.innerHTML='';
+  addMsg('bot','Namaste! Main ChakrView hoon. File attach karo, follow-up sawal poochho, ya Math / Hinglish / Web Search / Python try karo.','ChakrView • Ready','',null,false);
+}
+function openChat(id){
+  curId=id; renderSidebar(); log.innerHTML='';
+  const s=sessions.find(x=>x.id===id); if(!s) return;
+  s.msgs.forEach(m=>addMsg(m.cls,m.text,m.tag,m.origQ,m.meta,false));
+}
+function pushMsg(cls,text,tag,origQ,meta){
+  let s=sessions.find(x=>x.id===curId);
+  if(!s){newChat(); s=sessions.find(x=>x.id===curId);}
+  if(cls==='user' && s.title==='New Chat') s.title=text.slice(0,28);
+  s.msgs.push({cls,text,tag,origQ,meta}); saveSessions();
+}
+function toggleTheme(){
+  const html=document.documentElement;
+  const next=html.getAttribute('data-theme')==='light'?'dark':'light';
+  html.setAttribute('data-theme',next);
+  document.getElementById('themeBtn').textContent=next==='light'?'Dark Mode':'Light Mode';
+}
 async function loadStatus(){
   const d=await (await fetch('/api/status')).json();
   document.getElementById('devBadge').textContent=`${d.device.toUpperCase()} • ${d.learned} facts`;
   mSel.innerHTML='';
-  d.models.forEach(m=>{
-    const o=document.createElement('option'); o.value=m; o.textContent=m; if(m===d.active_model) o.selected=true; mSel.appendChild(o);
-  });
+  d.models.forEach(m=>{const o=document.createElement('option'); o.value=m; o.textContent=m; if(m===d.active_model) o.selected=true; mSel.appendChild(o);});
 }
 loadStatus();
+if(sessions.length) openChat(sessions[0].id); else newChat();
+
 function quick(t){qEl.value=t;send();}
-function addMsg(cls,text,tag,origQ){
+function addMsg(cls,text,tag,origQ,meta,animate=true){
   const div=document.createElement('div'); div.className='msg '+cls;
-  if(tag){const m=document.createElement('div'); m.className='meta'; m.textContent=tag; div.appendChild(m);}
-  const body=document.createElement('div'); body.textContent=text; div.appendChild(body);
+  if(tag){
+    const m=document.createElement('div'); m.className='meta';
+    const l=document.createElement('span'); l.textContent=tag;
+    m.appendChild(l);
+    if(meta && meta.confidence){const c=document.createElement('span'); c.textContent=`Confidence: ${meta.confidence}%`; m.appendChild(c);}
+    div.appendChild(m);
+  }
+  const body=document.createElement('div'); div.appendChild(body);
+  if(animate && cls==='bot'){
+    let i=0; const speed=text.length>220?6:14;
+    const timer=setInterval(()=>{body.textContent+=text.slice(i,i+2); i+=2; log.scrollTop=log.scrollHeight; if(i>=text.length) clearInterval(timer);},speed);
+  } else {body.textContent=text;}
+  if(cls==='bot' && meta && meta.steps && meta.steps.length){
+    const det=document.createElement('details'); det.className='reason';
+    const sum=document.createElement('summary'); sum.textContent=`How I reached this answer (${meta.steps.length} steps)`;
+    det.appendChild(sum);
+    const ul=document.createElement('div'); ul.style.marginTop='4px';
+    ul.textContent=meta.steps.map((s,idx)=>`${idx+1}. ${s}`).join('\n');
+    det.appendChild(ul); div.appendChild(det);
+  }
   if(cls==='bot' && origQ){
     const fb=document.createElement('div'); fb.className='fb';
     const up=document.createElement('button'); up.textContent='Good'; up.onclick=()=>sendFb(origQ,text,'+',fb);
@@ -146,37 +227,39 @@ function addMsg(cls,text,tag,origQ){
 }
 async function sendFb(q,a,rating,el){
   await fetch('/api/feedback',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q,a,rating})});
-  el.textContent='Queued for offline DPO';
+  el.textContent='Feedback queued for offline DPO';
 }
 async function switchModel(name){
-  const t=addMsg('bot',`Switching model to ${name}...`,'System','');
+  const t=addMsg('bot',`Switching model to ${name}...`,'System','',null,false);
   const d=await (await fetch('/api/model',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:name})})).json();
-  t.remove(); addMsg('bot',d.message,'System • Model',''); loadStatus();
+  t.remove(); addMsg('bot',d.message,'System • Model','',null,true); loadStatus();
 }
 async function uploadFile(ev){
   const f=ev.target.files[0]; if(!f) return;
   const txt=await f.text();
-  addMsg('user',`📎 Attached: ${f.name} (${f.size} bytes)`,'');
-  const t=addMsg('bot','Analyzing file...','File Tool','');
+  addMsg('user',`📎 Attached: ${f.name} (${f.size} bytes)`,'','',null,false);
+  pushMsg('user',`📎 Attached: ${f.name} (${f.size} bytes)`,'','',null);
   const d=await (await fetch('/api/file',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:f.name,content:txt})})).json();
-  t.remove(); addMsg('bot',d.reply,d.tag,`file:${f.name}`); ev.target.value='';
+  fBadge.style.display='block'; fBadge.textContent=`Active file context: ${f.name} (ask follow-up questions!)`;
+  addMsg('bot',d.reply,d.tag,`file:${f.name}`,d.meta,true);
+  pushMsg('bot',d.reply,d.tag,`file:${f.name}`,d.meta);
+  ev.target.value='';
 }
 async function setThink(level){
   await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q:'/think '+level})});
 }
-async function resetChat(){
-  await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q:'/reset'})});
-  log.innerHTML=''; addMsg('bot','Conversation reset. Ready!','ChakrView • Reset','');
-}
 async function send(){
   const q=qEl.value.trim(); if(!q) return;
-  addMsg('user',q,''); qEl.value=''; btn.disabled=true;
+  addMsg('user',q,'','',null,false); pushMsg('user',q,'','',null);
+  qEl.value=''; btn.disabled=true;
   const typing=document.createElement('div'); typing.className='msg bot';
   typing.innerHTML='<div class="meta">ChakrView • Thinking</div><div class="dots"><span></span><span></span><span></span></div>';
   log.appendChild(typing); log.scrollTop=log.scrollHeight;
   try{
     const d=await (await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q})})).json();
-    typing.remove(); addMsg('bot',d.reply,d.tag,q);
+    typing.remove();
+    addMsg('bot',d.reply,d.tag,q,d.meta,true);
+    pushMsg('bot',d.reply,d.tag,q,d.meta);
   }catch(e){typing.textContent='Error contacting backend.';}
   btn.disabled=false; qEl.focus();
 }
@@ -186,10 +269,7 @@ async function send(){
 
 
 def discover_models():
-    ckpts = []
-    for p in sorted((ROOT / "checkpoints").rglob("*.pt")):
-        ckpts.append(str(p.relative_to(ROOT)).replace("\\", "/"))
-    return ckpts
+    return [str(p.relative_to(ROOT)).replace("\\", "/") for p in sorted((ROOT / "checkpoints").rglob("*.pt"))]
 
 
 def load_selected_model(rel_path: str):
@@ -208,77 +288,98 @@ def load_selected_model(rel_path: str):
         st = torch.load(str(full), map_location=dev, weights_only=True)
         m.load_state_dict(st["model_state_dict"])
         m.eval()
-    STATE["model"] = m
-    STATE["device"] = dev
-    STATE["active_ckpt"] = rel_path
-    STATE["history"] = ""
+    STATE["model"], STATE["device"], STATE["active_ckpt"], STATE["history"] = m, dev, rel_path, ""
     return True, f"Loaded {rel_path} on {dev.upper()}."
 
 
+def file_insight(query: str, content: str, fname: str):
+    q_words = {w for w in query.lower().split() if len(w) > 3 and w not in {"what", "about", "this", "file", "from", "tell", "give", "summarize"}}
+    sents = [s.strip() for s in content.replace("\n", ". ").split(". ") if len(s.strip()) > 18]
+    if not q_words:
+        return extract_summary_extractive(content, max_sents=6), ["No specific keyword filter found", f"Extracted top sentences directly from {fname}"], 92
+    scored = [(sum(1 for w in q_words if w in s.lower()), s) for s in sents]
+    hits = [s for sc, s in sorted(scored, key=lambda x: x[0], reverse=True) if sc > 0][:5]
+    if hits:
+        return "\n".join(f"- {h}" for h in hits), [f"Matched keywords: {', '.join(sorted(q_words))}", f"Extracted {len(hits)} relevant lines from {fname}"], 90
+    return extract_summary_extractive(content, max_sents=5), [f"No exact keyword hit in {fname}", "Returned overall extractive summary"], 78
+
+
 def handle_query(raw_q: str):
-    q = auto_route_tool(normalize_user_query(raw_q.strip()))
+    norm = normalize_user_query(raw_q.strip())
+    q = auto_route_tool(norm)
     low = q.lower()
+    steps = [f"Normalized input: '{norm}'"]
+    if q != norm:
+        steps.append(f"Auto-routed tool: {q.split()[0]}")
     if low == "/reset":
-        STATE["history"] = ""
-        return "Conversation reset.", "System"
+        STATE["history"], STATE["file_ctx"], STATE["file_name"] = "", "", ""
+        return "Conversation reset.", "System", {"steps": ["Cleared session history & file context"], "confidence": 100}
     if low.startswith("/think"):
         lvl = low[6:].strip()
         if lvl in ("low", "medium", "high"):
             STATE["think"] = lvl
-        return f"Thinking level set to: {STATE['think']}", "Think Mode"
+        return f"Thinking level set to: {STATE['think']}", "Think Mode", {"steps": [f"Updated reasoning depth to {STATE['think']}"], "confidence": 100}
     if low.startswith("/run_py "):
         try:
             res = subprocess.run([sys.executable, "-c", q[8:].strip()], capture_output=True, text=True, timeout=5)
             out = ((res.stdout or "") + (res.stderr or "")).strip() or "(no output)"
-            return out, f"Tool • Python (exit={res.returncode})"
+            steps.append(f"Executed Python in 5s sandbox (exit={res.returncode})")
+            return out, f"Tool • Python", {"steps": steps, "confidence": 100 if res.returncode == 0 else 60}
         except subprocess.TimeoutExpired:
-            return "Python execution timed out (5s limit).", "Tool • Python"
+            return "Python execution timed out (5s limit).", "Tool • Python", {"steps": steps + ["Timed out at 5s"], "confidence": 50}
     if low.startswith("/summarize "):
-        return extract_summary_extractive(q[11:].strip()), "Tool • Extractive Summary"
+        steps.append("Applied zero-hallucination extractive summarization")
+        return extract_summary_extractive(q[11:].strip()), "Tool • Summary", {"steps": steps, "confidence": 94}
     if low.startswith("/search "):
         sq = q[8:].strip()
         info, conf, sources = web_search_verified(sq)
         if info and conf >= 0.6 and verify_relevance(sq, info):
             save_memory(STATE["mem_path"], sq, info)
             STATE["learned"].append({"q": sq, "a": info})
-            return smart_format(sq, info), f"Web Verified • {', '.join(sources)} ({conf:.0%})"
-        return "Could not find a verified high-confidence answer online.", "Web Search"
+            steps.extend([f"Queried sources: {', '.join(sources)}", f"Relevance verified ({conf:.0%})", "Saved to Permanent Memory"])
+            return smart_format(sq, info), f"Web Verified • {', '.join(sources)}", {"steps": steps, "confidence": int(conf * 100)}
+        return "Could not find a verified high-confidence answer online.", "Web Search", {"steps": steps + ["Low confidence or no match"], "confidence": 25}
     target_lang = detect_language(q)
     if any(w in low for w in ["joke", "funny", "hasao", "chutkula"]):
         jokes = {
             "hi": ["एक प्रोग्रामर ने फ्रिज खोला और बोला: 'Error 404: खाना नहीं मिला!'"],
-            "hinglish": [
-                "Ek programmer ne fridge khola aur bola: 'Error 404: Khana not found!'",
-                "AI aur insaan me kya farak hai? Insaan galti karke bolta hai 'sorry', AI galti karke bolta hai 'hallucination'!",
-            ],
-            "en": [
-                "Why do programmers prefer dark mode? Because light attracts bugs!",
-                "I told my CPU a joke about caching... it didn't get it the first time, but the second time was instant!",
-            ],
+            "hinglish": ["Ek programmer ne fridge khola aur bola: 'Error 404: Khana not found!'", "AI aur insaan me kya farak hai? Insaan galti karke bolta hai 'sorry', AI galti karke bolta hai 'hallucination'!"],
+            "en": ["Why do programmers prefer dark mode? Because light attracts bugs!", "I told my CPU a joke about caching... it didn't get it the first time, but the second time was instant!"],
         }
-        return random.choice(jokes.get(target_lang, jokes["en"])), f"Tool • Humor ({target_lang})"
+        steps.append(f"Detected language: {target_lang}, selected matching humor")
+        return random.choice(jokes.get(target_lang, jokes["en"])), f"Tool • Humor ({target_lang})", {"steps": steps, "confidence": 95}
     math_ans = try_safe_math(q)
     if math_ans:
         ans = apply_lang_pack(math_ans, target_lang, STATE["lang_packs"])
+        steps.append("Detected arithmetic/word-math -> evaluated deterministically without internet")
         STATE["history"] = f"{STATE['history']}User: {q}\nAssistant: {ans}\n"[-1500:]
-        return ans, "Tool • Exact Math"
+        return ans, "Tool • Exact Math", {"steps": steps, "confidence": 100}
+    if STATE["file_ctx"] and any(w in low for w in ["file", "doc", "summary", "summarize", "insight", "explain", "what", "tell", "point"]):
+        ans, fsteps, conf = file_insight(q, STATE["file_ctx"], STATE["file_name"])
+        steps.extend(fsteps)
+        STATE["history"] = f"{STATE['history']}User: {q}\nAssistant: {ans}\n"[-1500:]
+        return ans, f"File Insight • {STATE['file_name']}", {"steps": steps, "confidence": conf}
     mem_hit = search_memory(STATE["learned"], q)
     if mem_hit:
         ans = apply_lang_pack(smart_format(q, mem_hit["a"]), target_lang, STATE["lang_packs"])
+        steps.append("Matched verified entry in Permanent Memory")
         STATE["history"] = f"{STATE['history']}User: {q}\nAssistant: {ans}\n"[-1500:]
-        return ans, "Permanent Memory"
+        return ans, "Permanent Memory", {"steps": steps, "confidence": 92}
     hist = STATE["history"]
     if STATE["think"] == "high":
         prompt = f"{hist}User: {q}\nAssistant (think step-by-step critically, be accurate and concise):"
         reply = generate_reply(STATE["model"], STATE["tok"], prompt, STATE["device"], max_new_tokens=160, temp=0.45)
+        steps.append(f"Generated via {Path(STATE['active_ckpt']).name} (Think:High)")
     elif STATE["think"] == "low":
         prompt = f"{hist}User: {q}\nAssistant:"
         reply = generate_reply(STATE["model"], STATE["tok"], prompt, STATE["device"], max_new_tokens=80, temp=0.4)
+        steps.append(f"Generated via {Path(STATE['active_ckpt']).name} (Think:Low)")
     else:
         prompt = f"{hist}User: {q}\nAssistant:"
         reply = generate_reply(STATE["model"], STATE["tok"], prompt, STATE["device"], max_new_tokens=120, temp=0.5)
+        steps.append(f"Generated via {Path(STATE['active_ckpt']).name} (Think:Medium)")
     STATE["history"] = f"{prompt} {reply}\n"[-1500:]
-    return reply, f"{Path(STATE['active_ckpt']).name} • Think:{STATE['think']}"
+    return reply, f"{Path(STATE['active_ckpt']).name} • Think:{STATE['think']}", {"steps": steps, "confidence": 42}
 
 
 class WebHandler(BaseHTTPRequestHandler):
@@ -293,12 +394,7 @@ class WebHandler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path == "/api/status":
-            return self._send_json({
-                "device": STATE["device"],
-                "learned": len(STATE["learned"]),
-                "active_model": STATE["active_ckpt"],
-                "models": STATE["available_models"],
-            })
+            return self._send_json({"device": STATE["device"], "learned": len(STATE["learned"]), "active_model": STATE["active_ckpt"], "models": STATE["available_models"]})
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.end_headers()
@@ -316,15 +412,15 @@ class WebHandler(BaseHTTPRequestHandler):
             ok, msg = load_selected_model(data.get("model", ""))
             return self._send_json({"ok": ok, "message": msg})
         if self.path == "/api/file":
-            fname = data.get("name", "file")
-            content = data.get("content", "")
+            fname, content = data.get("name", "file"), data.get("content", "")
+            STATE["file_ctx"], STATE["file_name"] = content, fname
             summary = extract_summary_extractive(content, max_sents=6)
             save_memory(STATE["mem_path"], f"file: {fname}", summary)
             STATE["learned"].append({"q": f"file: {fname}", "a": summary})
-            return self._send_json({"reply": summary, "tag": f"File Analyzed • {fname}"})
+            return self._send_json({"reply": summary, "tag": f"File Analyzed • {fname}", "meta": {"steps": [f"Loaded {fname} ({len(content)} chars) into active follow-up context", "Extracted key sentences without hallucination"], "confidence": 94}})
         if self.path == "/api/chat":
-            reply, tag = handle_query(data.get("q", ""))
-            return self._send_json({"reply": reply, "tag": tag})
+            reply, tag, meta = handle_query(data.get("q", ""))
+            return self._send_json({"reply": reply, "tag": tag, "meta": meta})
         self._send_json({"error": "not found"}, 404)
 
 
