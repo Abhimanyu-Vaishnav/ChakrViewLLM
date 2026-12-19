@@ -101,7 +101,7 @@ HTML_PAGE = """<!doctype html>
   select:hover,button.chip:hover{border-color:var(--accent);color:var(--accent2)}
   main{flex:1;max-width:860px;width:100%;margin:0 auto;display:flex;flex-direction:column;padding:16px;overflow:hidden}
   #log{flex:1;overflow-y:auto;padding:8px 6px;display:flex;flex-direction:column;gap:12px;scroll-behavior:smooth}
-  .msg{max-width:84%;padding:12px 16px;border-radius:15px;line-height:1.52;font-size:14.5px;white-space:pre-wrap;word-wrap:break-word;animation:slideUp .22s ease-out;box-shadow:var(--shadow)}
+  .msg{max-width:84%;padding:13px 17px;border-radius:15px;line-height:1.56;font-size:var(--chat-fs,15.5px);font-weight:var(--chat-fw,500);white-space:pre-wrap;word-wrap:break-word;animation:slideUp .22s ease-out;box-shadow:var(--shadow)}
   @keyframes slideUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
   .user{align-self:flex-end;background:var(--user-bg);color:var(--user-text);border-bottom-right-radius:4px}
   .bot{align-self:flex-start;background:var(--panel);border:1px solid var(--border);border-bottom-left-radius:4px}
@@ -123,6 +123,14 @@ HTML_PAGE = """<!doctype html>
   button#sendBtn{background:var(--user-bg);color:#fff;border:none;border-radius:11px;padding:12px 22px;font-weight:600;cursor:pointer}
   button#sendBtn:disabled{opacity:.5;cursor:not-allowed}
   #fileBadge{font-size:11.5px;color:var(--accent2);display:none;margin-bottom:4px}
+  #rightBar{width:255px;background:var(--sidebar);border-left:1px solid var(--border);display:flex;flex-direction:column;padding:12px;gap:10px;overflow-y:auto;transition:width .22s ease,padding .22s ease,opacity .2s ease;flex-shrink:0}
+  #rightBar.collapsed{width:0;padding:0;border-left:none;opacity:0;overflow:hidden}
+  .r-sec{background:var(--panel);border:1px solid var(--border);border-radius:11px;padding:10px;font-size:12.5px}
+  .r-sec h3{margin:0 0 8px 0;font-size:12px;color:var(--accent2);text-transform:uppercase;letter-spacing:.5px}
+  .tool-btn{display:block;width:100%;text-align:left;background:var(--bg);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:6px 9px;margin-bottom:5px;font-size:12px;cursor:pointer;transition:all .15s}
+  .tool-btn:hover{border-color:var(--accent);color:var(--accent2)}
+  .set-row{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;font-size:12px}
+  @media(max-width:960px){#rightBar{display:none}}
   @media(max-width:720px){aside{display:none}}
 </style>
 </head>
@@ -136,6 +144,7 @@ HTML_PAGE = """<!doctype html>
   <div class="brand"><button class="icon-btn" onclick="toggleSidebar()" title="Toggle History">☰</button><div class="dot"></div><h1>ChakrView Studio</h1><span class="badge" id="devBadge">Loading...</span></div>
   <div class="controls">
     <button class="icon-btn" id="themeBtn" onclick="toggleTheme()" title="Toggle Dark/Light Theme">🌙</button>
+    <button class="icon-btn" onclick="toggleRight()" title="Tools & Settings">⚙</button>
   </div>
 </header>
 <main>
@@ -165,6 +174,32 @@ HTML_PAGE = """<!doctype html>
     <input type="file" id="fileIn" style="display:none" onchange="uploadFile(event)">
   </div>
 </main>
+</div>
+<div id="rightBar">
+  <div class="r-sec">
+    <h3>Available Tools</h3>
+    <button class="tool-btn" onclick="quick('what is 99 minus 40 plus two')">🔢 Word Math</button>
+    <button class="tool-btn" onclick="quick('kya hoga agr hum 99 me 99 jod de')">🇮🇳 Hinglish Math</button>
+    <button class="tool-btn" onclick="quick('search artificial intelligence')">🌐 Web Search</button>
+    <button class="tool-btn" onclick="quick('run python print(sum(range(1, 11)))')">🐍 Run Python</button>
+    <button class="tool-btn" onclick="quick('ek joke sunao')">😄 Hinglish Humor</button>
+    <button class="tool-btn" onclick="document.getElementById('fileIn').click()">📎 Attach & Summarize File</button>
+  </div>
+  <div class="r-sec">
+    <h3>UI Settings</h3>
+    <div class="set-row"><span>Font Size</span><input type="range" min="13" max="20" value="16" oninput="setFontSize(this.value)"></div>
+    <div class="set-row"><span>Weight</span><select onchange="setFontWeight(this.value)"><option value="400">Normal</option><option value="500" selected>Medium</option><option value="600">Semi-Bold</option><option value="700">Bold</option></select></div>
+    <div class="set-row"><span>Accent</span><select onchange="setAccent(this.value)"><option value="#e67e22" selected>Kesari</option><option value="#f39c12">Saffron</option><option value="#16a34a">Emerald</option><option value="#dc2626">Crimson</option></select></div>
+  </div>
+  <div class="r-sec">
+    <h3>About & Limits</h3>
+    <div style="font-size:11.5px;line-height:1.45;color:var(--muted)">
+      <b>ChakrGenesis300M</b> (253M params, from scratch).<br>
+      • Tools: 100/100 verified.<br>
+      • Pretrain: ~0.32B tokens (20K steps), so open-ended chat is still improving.<br>
+      • Use <b>sft.pt</b> for fast CUDA GPU.
+    </div>
+  </div>
 </div>
 <script>
 const log=document.getElementById('log'), qEl=document.getElementById('q'), btn=document.getElementById('sendBtn'), mSel=document.getElementById('modelSel'), hList=document.getElementById('histList'), fBadge=document.getElementById('fileBadge');
@@ -212,6 +247,13 @@ function pushMsg(cls,text,tag,origQ,meta){
 function toggleSidebar(){
   document.querySelector('aside').classList.toggle('collapsed');
 }
+function toggleRight(){
+  document.getElementById('rightBar').classList.toggle('collapsed');
+}
+function setFontSize(px){document.documentElement.style.setProperty('--chat-fs',px+'px'); localStorage.setItem('cv_fs',px);}
+function setFontWeight(w){document.documentElement.style.setProperty('--chat-fw',w); localStorage.setItem('cv_fw',w);}
+function setAccent(col){document.documentElement.style.setProperty('--accent',col); document.documentElement.style.setProperty('--accent2',col); localStorage.setItem('cv_ac',col);}
+(function(){const fs=localStorage.getItem('cv_fs'),fw=localStorage.getItem('cv_fw'),ac=localStorage.getItem('cv_ac'); if(fs)setFontSize(fs); if(fw)setFontWeight(fw); if(ac)setAccent(ac);})();
 function toggleTheme(){
   const html=document.documentElement;
   const next=html.getAttribute('data-theme')==='light'?'dark':'light';
