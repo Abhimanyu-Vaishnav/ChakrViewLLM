@@ -352,20 +352,36 @@ async function uploadFile(ev){
 async function setThink(level){
   await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q:'/think '+level})});
 }
+let curAbort=null, isBusy=false, curTypeTimer=null;
+function setBusy(b){
+  isBusy=b; qEl.disabled=b;
+  btn.textContent=b?'Stop':'Send';
+  btn.onclick=b?stopGen:send;
+}
+function stopGen(){
+  if(curAbort){curAbort.abort(); curAbort=null;}
+  if(curTypeTimer){clearInterval(curTypeTimer); curTypeTimer=null;}
+  setBusy(false);
+}
 async function send(){
+  if(isBusy) return;
   const q=qEl.value.trim(); if(!q) return;
   addMsg('user',q,'','',null,false); pushMsg('user',q,'','',null);
-  qEl.value=''; btn.disabled=true;
+  qEl.value=''; setBusy(true);
   const typing=document.createElement('div'); typing.className='msg bot';
   typing.innerHTML='<div class="meta">ChakrView • Thinking</div><div class="dots"><span></span><span></span><span></span></div>';
   log.appendChild(typing); log.scrollTop=log.scrollHeight;
+  curAbort=new AbortController();
   try{
-    const d=await (await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q})})).json();
+    const d=await (await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q}),signal:curAbort.signal})).json();
     typing.remove();
     addMsg('bot',d.reply,d.tag,q,d.meta,true);
     pushMsg('bot',d.reply,d.tag,q,d.meta);
-  }catch(e){typing.textContent='Error contacting backend.';}
-  btn.disabled=false; qEl.focus();
+  }catch(e){
+    if(e.name==='AbortError') typing.textContent='Generation stopped.';
+    else typing.textContent='Error contacting backend.';
+  }
+  curAbort=null; setBusy(false); qEl.focus();
 }
 </script>
 </body>
