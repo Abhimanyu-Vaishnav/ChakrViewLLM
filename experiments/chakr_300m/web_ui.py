@@ -325,7 +325,12 @@ async function send(){
 
 
 def discover_models():
-    return [str(p.relative_to(ROOT)).replace("\\", "/") for p in sorted((ROOT / "checkpoints").rglob("*.pt"))]
+    ckpts = []
+    for p in sorted((ROOT / "checkpoints").rglob("*.pt")):
+        if "300m" in p.name.lower() or "1b" in p.name.lower():
+            ckpts.append(str(p.relative_to(ROOT)).replace("\\", "/"))
+    ckpts.sort(key=lambda x: (0 if "sft" in x.lower() else (1 if "int8" in x.lower() else 2), x))
+    return ckpts
 
 
 def load_selected_model(rel_path: str):
