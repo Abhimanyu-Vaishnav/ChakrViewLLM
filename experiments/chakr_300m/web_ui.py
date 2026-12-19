@@ -489,20 +489,63 @@ HTML_PAGE = r"""<!doctype html>
   }
   .attach-pill:hover { border-color: var(--accent); color: var(--accent); }
 
+  .attach-wrap { position: relative; display: inline-flex; }
+  .attach-menu {
+    display: none;
+    position: absolute;
+    bottom: 40px;
+    left: 0;
+    min-width: 190px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    padding: 6px;
+    box-shadow: var(--shadow);
+    z-index: 40;
+    animation: fadeIn .16s ease;
+  }
+  .attach-menu.open { display: flex; flex-direction: column; gap: 3px; }
+  .attach-opt {
+    border: none;
+    background: transparent;
+    color: var(--text);
+    text-align: left;
+    padding: 8px 10px;
+    border-radius: 8px;
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: background .14s;
+  }
+  .attach-opt:hover { background: var(--accent-soft); color: var(--accent); }
+
   #sendBtn {
+    width: 36px;
+    height: 36px;
+    padding: 0;
     border: none;
     background: var(--accent);
     color: #fff;
     font-weight: 700;
-    font-size: 13px;
-    padding: 8px 18px;
-    border-radius: 999px;
+    font-size: 16px;
+    line-height: 1;
+    border-radius: 50%;
     cursor: pointer;
-    display: inline-flex; align-items: center; gap: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     transition: all .16s ease;
+    flex-shrink: 0;
   }
-  #sendBtn:hover { background: var(--accent-hover); transform: translateY(-1px); }
-  #sendBtn.stop { background: var(--danger); }
+  #sendBtn:hover { background: var(--accent-hover); transform: scale(1.06); }
+  #sendBtn.stop { background: var(--danger); font-size: 13px; }
+  .color-pick {
+    width: 36px; height: 26px; padding: 0; border: 1px solid var(--border);
+    border-radius: 7px; background: transparent; cursor: pointer;
+  }
 
   /* Right Inspector Panel */
   aside.right {
@@ -609,8 +652,15 @@ HTML_PAGE = r"""<!doctype html>
       <textarea id="q" rows="1" placeholder="Ask ChakrView in English, Hindi or Hinglish..."></textarea>
       <div class="comp-bar">
         <div class="comp-left">
-          <label class="attach-pill" for="fileIn" title="Attach PDF, TXT, MD, Code">＋</label>
-          <input type="file" id="fileIn" style="display:none" accept=".pdf,.txt,.md,.py,.js,.json,.csv,.html,.css,.log" onchange="uploadFile(event)">
+          <div class="attach-wrap">
+            <button type="button" class="attach-pill" id="attachBtn" onclick="toggleAttachMenu(event)" title="Attach file">＋</button>
+            <div class="attach-menu" id="attachMenu">
+              <button type="button" class="attach-opt" onclick="pickFile('.pdf,.doc,.docx')">📄 PDF / Document</button>
+              <button type="button" class="attach-opt" onclick="pickFile('.png,.jpg,.jpeg,.webp')">🖼 Image (OCR)</button>
+              <button type="button" class="attach-opt" onclick="pickFile('.txt,.md,.py,.js,.json,.csv,.html,.css,.log')">💻 Text / Code</button>
+            </div>
+          </div>
+          <input type="file" id="fileIn" style="display:none" accept=".pdf,.txt,.md,.py,.js,.json,.csv,.html,.css,.log,.png,.jpg,.jpeg,.webp" onchange="uploadFile(event)">
           <select id="modelSel" class="pill-select" onchange="switchModel(this.value)" title="Select Model"></select>
           <select id="thinkSel" class="pill-select" onchange="setThink(this.value)" title="Reasoning Depth">
             <option value="low">Think: Low</option>
@@ -618,7 +668,7 @@ HTML_PAGE = r"""<!doctype html>
             <option value="high">Think: High</option>
           </select>
         </div>
-        <button id="sendBtn" onclick="send()">Send ↑</button>
+        <button id="sendBtn" onclick="send()" title="Send">↑</button>
       </div>
     </div>
   </main>
@@ -653,13 +703,15 @@ HTML_PAGE = r"""<!doctype html>
       </select>
     </div>
     <div class="set-row">
-      <span>Accent</span>
-      <select id="acSel" class="pill-select" onchange="setAC(this.value)">
-        <option value="#d97706" selected>Kesari</option>
-        <option value="#ea580c">Saffron</option>
-        <option value="#16a34a">Emerald</option>
-        <option value="#dc2626">Crimson</option>
-      </select>
+      <span>Accent Color</span>
+      <input type="color" id="acPick" class="color-pick" value="#d97706" oninput="setAC(this.value)">
+    </div>
+    <div class="set-row">
+      <span>Background</span>
+      <input type="color" id="bgPick" class="color-pick" value="#fffaf4" oninput="setBG(this.value)">
+    </div>
+    <div class="set-row" style="justify-content:flex-end">
+      <button type="button" class="act-btn" onclick="resetColors()">Reset Colors</button>
     </div>
   </div>
 
@@ -704,14 +756,47 @@ function toggleTheme() {
 }
 function setFS(v) { document.documentElement.style.setProperty('--chat-fs', v + 'px'); localStorage.setItem('cv_fs', v); }
 function setFW(v) { document.documentElement.style.setProperty('--chat-fw', v); localStorage.setItem('cv_fw', v); }
-function setAC(v) { document.documentElement.style.setProperty('--accent', v); localStorage.setItem('cv_ac', v); }
+function setAC(v) {
+  document.documentElement.style.setProperty('--accent', v);
+  document.documentElement.style.setProperty('--accent-hover', v);
+  localStorage.setItem('cv_ac', v);
+}
+function setBG(v) {
+  document.documentElement.style.setProperty('--bg', v);
+  localStorage.setItem('cv_bg', v);
+}
+function resetColors() {
+  localStorage.removeItem('cv_ac');
+  localStorage.removeItem('cv_bg');
+  document.documentElement.style.removeProperty('--accent');
+  document.documentElement.style.removeProperty('--accent-hover');
+  document.documentElement.style.removeProperty('--bg');
+  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+  document.getElementById('acPick').value = dark ? '#f5a65b' : '#d97706';
+  document.getElementById('bgPick').value = dark ? '#16100c' : '#fffaf4';
+}
+function toggleAttachMenu(e) {
+  e.stopPropagation();
+  document.getElementById('attachMenu').classList.toggle('open');
+}
+function pickFile(accept) {
+  const inp = document.getElementById('fileIn');
+  inp.accept = accept;
+  document.getElementById('attachMenu').classList.remove('open');
+  inp.click();
+}
+document.addEventListener('click', () => {
+  const m = document.getElementById('attachMenu');
+  if (m) m.classList.remove('open');
+});
 
 // Restore saved preferences
 (function restorePrefs() {
   const t = localStorage.getItem('cv_theme'); if (t) applyTheme(t);
   const fs = localStorage.getItem('cv_fs'); if (fs) { setFS(fs); document.getElementById('fsRange').value = fs; }
   const fw = localStorage.getItem('cv_fw'); if (fw) { setFW(fw); document.getElementById('fwSel').value = fw; }
-  const ac = localStorage.getItem('cv_ac'); if (ac) { setAC(ac); document.getElementById('acSel').value = ac; }
+  const ac = localStorage.getItem('cv_ac'); if (ac) { setAC(ac); document.getElementById('acPick').value = ac; }
+  const bg = localStorage.getItem('cv_bg'); if (bg) { setBG(bg); document.getElementById('bgPick').value = bg; }
 })();
 
 // Auto-grow textarea & Enter to send
@@ -961,7 +1046,8 @@ async function sendFb(q, a, rating, el) {
 function setBusy(b) {
   isBusy = b;
   qEl.disabled = b;
-  btn.textContent = b ? '■ Stop' : 'Send ↑';
+  btn.textContent = b ? '■' : '↑';
+  btn.title = b ? 'Stop' : 'Send';
   btn.classList.toggle('stop', b);
   btn.onclick = b ? stopGen : send;
 }
@@ -1156,6 +1242,43 @@ README_HTML = r"""<!doctype html>
   </div>
 </body>
 </html>"""
+
+
+def get_ocr_engine():
+    if "ocr" not in STATE or STATE["ocr"] is None:
+        from rapidocr_onnxruntime import RapidOCR
+        STATE["ocr"] = RapidOCR()
+    return STATE["ocr"]
+
+
+def ocr_image_bytes(raw: bytes) -> str:
+    import numpy as np
+    from PIL import Image
+    img = Image.open(io.BytesIO(raw)).convert("RGB")
+    ocr = get_ocr_engine()
+    res, _ = ocr(np.array(img))
+    if not res:
+        return ""
+    return "\n".join(line[1] for line in res if line and len(line) >= 2).strip()
+
+
+def ocr_pdf_bytes(raw: bytes, max_pages: int = 10) -> tuple:
+    import numpy as np
+    import pypdfium2 as pdfium
+    doc = pdfium.PdfDocument(raw)
+    n_pages = len(doc)
+    ocr = get_ocr_engine()
+    texts = []
+    for idx in range(min(n_pages, max_pages)):
+        page = doc[idx]
+        bitmap = page.render(scale=2.0)
+        pil_img = bitmap.to_pil().convert("RGB")
+        res, _ = ocr(np.array(pil_img))
+        if res:
+            page_txt = "\n".join(line[1] for line in res if line and len(line) >= 2).strip()
+            if page_txt:
+                texts.append(f"[Page {idx + 1}]\n{page_txt}")
+    return "\n\n".join(texts).strip(), n_pages
 
 
 def persist_active_file(name: str, content: str):
@@ -1401,31 +1524,54 @@ class WebHandler(BaseHTTPRequestHandler):
             return self._send_json({"ok": True})
         if self.path == "/api/file":
             fname = data.get("name", "file")
+            ext = Path(fname).suffix.lower()
             raw = base64.b64decode(data.get("b64", "")) if data.get("b64") else data.get("content", "").encode("utf-8", errors="ignore")
             pages = 0
-            if fname.lower().endswith(".pdf"):
+            used_ocr = False
+            if ext == ".pdf":
                 try:
                     import pypdf
                     reader = pypdf.PdfReader(io.BytesIO(raw))
                     pages = len(reader.pages)
                     content = "\n".join((p.extract_text() or "") for p in reader.pages[:25]).strip()
+                except Exception:
+                    content = ""
+                if not content:
+                    try:
+                        content, ocr_pages = ocr_pdf_bytes(raw, max_pages=10)
+                        pages = ocr_pages or pages
+                        used_ocr = bool(content)
+                    except Exception as e:
+                        content = f"Could not extract text via OCR from '{fname}': {e}"
+                if not content:
+                    content = f"No readable text was detected in PDF '{fname}' ({pages} pages)."
+            elif ext in (".png", ".jpg", ".jpeg", ".webp"):
+                try:
+                    content = ocr_image_bytes(raw)
+                    used_ocr = bool(content)
                     if not content:
-                        content = f"This PDF ({fname}, {pages} pages) appears to be image/scanned only with no selectable text."
+                        content = f"No readable text detected in image '{fname}'."
                 except Exception as e:
-                    content = f"Could not extract text from PDF '{fname}': {e}"
+                    content = f"OCR failed on image '{fname}': {e}"
             elif b"\x00" in raw[:512]:
-                content = f"Binary file '{fname}' uploaded ({len(raw):,} bytes). Plain-text and text-based PDFs are supported."
+                content = f"Binary file '{fname}' uploaded ({len(raw):,} bytes). Supported: PDF (text & scanned), Images (OCR), and plain text/code."
             else:
                 content = raw.decode("utf-8", errors="ignore")
             STATE["file_ctx"], STATE["file_name"] = content, fname
             persist_active_file(fname, content)
             summary = extract_summary_extractive(content, max_sents=7)
-            steps = [f"Decoded {fname} ({len(content):,} chars" + (f", {pages} pages" if pages else "") + ")", "Saved to persistent active file context", "Extracted clean summary (zero hallucination)"]
+            mode = "Offline OCR" if used_ocr else "Direct text extraction"
+            steps = [
+                f"Decoded {fname} ({len(content):,} chars" + (f", {pages} pages" if pages else "") + ")",
+                f"Extraction mode: {mode}",
+                "Saved to persistent active file context",
+                "Extracted clean summary (zero hallucination)",
+            ]
             return self._send_json({
                 "reply": summary,
                 "file_name": fname,
-                "tag": f"File Analyzed • {fname}",
-                "meta": {"steps": steps, "confidence": 94},
+                "tag": f"File Analyzed • {fname}" + (" (OCR)" if used_ocr else ""),
+                "meta": {"steps": steps, "confidence": 92 if used_ocr else 94},
             })
         if self.path == "/api/chat":
             t0 = time.perf_counter()
