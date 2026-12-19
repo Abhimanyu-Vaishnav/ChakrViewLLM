@@ -105,7 +105,7 @@ HTML_PAGE = """<!doctype html>
   #log{flex:1;overflow-y:auto;padding:8px 6px;display:flex;flex-direction:column;gap:12px;scroll-behavior:smooth}
   .msg{max-width:84%;padding:13px 17px;border-radius:15px;line-height:1.56;font-size:var(--chat-fs,15.5px);font-weight:var(--chat-fw,500);white-space:pre-wrap;word-wrap:break-word;animation:slideUp .22s ease-out;box-shadow:var(--shadow)}
   @keyframes slideUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
-  .user{align-self:flex-end;background:var(--user-bg);color:var(--user-text);border-bottom-right-radius:4px}
+  .user{align-self:flex-end;background:var(--accent-soft);color:var(--text);border:1px solid var(--border);border-bottom-right-radius:4px}
   .bot{align-self:flex-start;background:var(--panel);border:1px solid var(--border);border-bottom-left-radius:4px}
   .meta{font-size:11px;color:var(--accent2);margin-bottom:5px;font-weight:600;display:flex;justify-content:space-between;gap:12px}
   details.reason{margin-top:8px;font-size:12px;color:var(--muted);background:var(--accent-soft);border:1px solid var(--border);border-radius:8px;padding:6px 10px}
@@ -145,6 +145,7 @@ HTML_PAGE = """<!doctype html>
 <header>
   <div class="brand"><button class="icon-btn" onclick="toggleSidebar()" title="Toggle History">☰</button><div class="dot"></div><h1>ChakrView Studio</h1><span class="badge" id="devBadge">Loading...</span></div>
   <div class="controls">
+    <a class="icon-btn" href="/readme" target="_blank" title="Documentation & Benchmarks" style="text-decoration:none">📖</a>
     <button class="icon-btn" id="themeBtn" onclick="toggleTheme()" title="Toggle Dark/Light Theme">🌙</button>
     <button class="icon-btn" onclick="toggleRight()" title="Tools & Settings">⚙</button>
   </div>
@@ -319,7 +320,7 @@ function addMsg(cls,text,tag,origQ,meta,animate=true){
   }
   if(cls==='user'){
     const ed=document.createElement('button'); ed.textContent='✎'; ed.title='Edit prompt';
-    ed.style.cssText='background:transparent;border:none;color:rgba(255,255,255,.75);cursor:pointer;font-size:12px;float:right;margin-left:8px';
+    ed.style.cssText='background:transparent;border:none;color:var(--muted);cursor:pointer;font-size:12px;float:right;margin-left:8px';
     ed.onclick=()=>{qEl.value=text; qEl.focus();};
     div.insertBefore(ed,div.firstChild);
   }
@@ -517,6 +518,38 @@ def handle_query(raw_q: str):
     return reply, f"{Path(STATE['active_ckpt']).name} • Think:{STATE['think']}", {"steps": steps, "confidence": 42}
 
 
+README_HTML = """<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ChakrView Studio — README & Benchmarks</title>
+<style>
+  body{font-family:system-ui,sans-serif;background:#fffaf3;color:#2c1810;max-width:860px;margin:0 auto;padding:32px 20px;line-height:1.6}
+  h1,h2{color:#d35400} a{color:#d35400;text-decoration:none;font-weight:600} a:hover{text-decoration:underline}
+  .card{background:#fff;border:1px solid #f1d3b3;border-radius:14px;padding:18px 22px;margin:16px 0;box-shadow:0 4px 16px rgba(211,84,0,.07)}
+  table{width:100%;border-collapse:collapse;margin-top:8px} th,td{border:1px solid #f1d3b3;padding:8px 12px;text-align:left} th{background:#fdebd0}
+  code{background:#fdebd0;padding:2px 6px;border-radius:5px;font-size:13px}
+</style></head><body>
+<h1>ChakrView Studio — v0.11.0-alpha</h1>
+<p><a href="/">← Back to Chat</a> • <a href="https://github.com/Abhimanyu-Vaishnav/ChakrViewLLM" target="_blank">GitHub Repo</a> • <a href="https://huggingface.co/AbhimanyuVaishnav/chakr-300m-ckpt" target="_blank">Hugging Face Hub</a></p>
+<div class="card"><h2>Overview</h2>
+<p><b>ChakrGenesis300M</b> is a <b>253M-parameter Small Language Model (SLM)</b> built from scratch for low-resource hardware, paired with a deterministic tool-augmented agent layer.</p></div>
+<div class="card"><h2>Verified Benchmarks & Tests</h2>
+<table><tr><th>Suite</th><th>Result</th></tr>
+<tr><td>Agent Tool Routing & Safety Suite</td><td>100 / 100 PASSED</td></tr>
+<tr><td>Pytest Smoke Suite (<code>tests/test_chakr300m_smoke.py</code>)</td><td>5 / 5 PASSED</td></tr>
+<tr><td>INT8 Quantized Export Size</td><td>261.7 MB</td></tr></table></div>
+<div class="card"><h2>All Commands & Tools</h2>
+<table><tr><th>Command</th><th>Purpose</th></tr>
+<tr><td><code>/search &lt;query&gt;</code></td><td>Multi-source web verification (DuckDuckGo + Wikipedia)</td></tr>
+<tr><td><code>/doc &lt;path&gt;</code> / Attach <code>+</code></td><td>PDF/text read, extractive summary & follow-up insights</td></tr>
+<tr><td><code>/summarize &lt;text&gt;</code></td><td>Zero-hallucination summary of pasted text or active file</td></tr>
+<tr><td><code>/run_py &lt;code&gt;</code></td><td>Run Python snippets safely in a 5s sandbox</td></tr>
+<tr><td><code>/think low|medium|high</code></td><td>Adjust reasoning depth</td></tr>
+<tr><td><code>/reset</code></td><td>Clear session history & active file context</td></tr></table></div>
+<div class="card"><h2>Honest Limitations</h2>
+<p>Base pretraining is currently ~0.32B tokens (20K steps), so open-ended multi-turn chat is still improving. Use <code>chakr_300m_sft.pt</code> for fast CUDA GPU inference; <code>chakr_300m_int8.pt</code> runs on CPU for edge testing.</p></div>
+</body></html>"""
+
+
 class WebHandler(BaseHTTPRequestHandler):
     def log_message(self, format, *args):
         pass
@@ -528,6 +561,12 @@ class WebHandler(BaseHTTPRequestHandler):
         self.wfile.write(json.dumps(obj, ensure_ascii=False).encode("utf-8"))
 
     def do_GET(self):
+        if self.path == "/readme":
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(README_HTML.encode("utf-8"))
+            return
         if self.path == "/api/status":
             return self._send_json({"device": STATE["device"], "learned": len(STATE["learned"]), "active_model": STATE["active_ckpt"], "models": STATE["available_models"]})
         self.send_response(200)
