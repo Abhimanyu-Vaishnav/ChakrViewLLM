@@ -135,12 +135,6 @@ HTML_PAGE = """<!doctype html>
 <header>
   <div class="brand"><button class="icon-btn" onclick="toggleSidebar()" title="Toggle History">☰</button><div class="dot"></div><h1>ChakrView Studio</h1><span class="badge" id="devBadge">Loading...</span></div>
   <div class="controls">
-    <select id="modelSel" onchange="switchModel(this.value)"></select>
-    <select id="thinkSel" onchange="setThink(this.value)">
-      <option value="low">Think: Low</option>
-      <option value="medium" selected>Think: Medium</option>
-      <option value="high">Think: High</option>
-    </select>
     <button class="icon-btn" id="themeBtn" onclick="toggleTheme()" title="Toggle Dark/Light Theme">🌙</button>
   </div>
 </header>
@@ -154,10 +148,21 @@ HTML_PAGE = """<!doctype html>
     <button class="chip" onclick="quick('search artificial intelligence')">Web Search</button>
     <button class="chip" onclick="quick('run python print(sum(range(1, 11)))')">Run Python</button>
   </div>
-  <div class="input-row">
-    <label class="attach-btn" title="Attach file to summarize & ask insights">📎<input type="file" id="fileIn" style="display:none" onchange="uploadFile(event)"></label>
-    <input id="q" placeholder="Ask ChakrView anything (English or Hinglish)..." onkeydown="if(event.key==='Enter')send()">
-    <button id="sendBtn" onclick="send()">Send</button>
+  <div class="input-row" style="flex-direction:column;align-items:stretch;gap:6px;background:var(--panel);border:1px solid var(--border);border-radius:18px;padding:10px 12px;box-shadow:var(--shadow)">
+    <input id="q" style="border:none;background:transparent;padding:4px 6px;box-shadow:none" placeholder="Ask ChakrView anything (English or Hinglish)..." onkeydown="if(event.key==='Enter')send()">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+      <div style="display:flex;align-items:center;gap:6px">
+        <label class="attach-btn" for="fileIn" style="padding:5px 10px;border-radius:999px;font-size:13px" title="Attach file">+</label>
+        <select id="modelSel" onchange="switchModel(this.value)" style="border-radius:999px;padding:5px 10px"></select>
+        <select id="thinkSel" onchange="setThink(this.value)" style="border-radius:999px;padding:5px 10px">
+          <option value="low">Think: Low</option>
+          <option value="medium" selected>Think: Medium</option>
+          <option value="high">Think: High</option>
+        </select>
+      </div>
+      <button id="sendBtn" onclick="send()" style="border-radius:999px;padding:7px 16px">Send</button>
+    </div>
+    <input type="file" id="fileIn" style="display:none" onchange="uploadFile(event)">
   </div>
 </main>
 </div>
@@ -263,9 +268,16 @@ function addMsg(cls,text,tag,origQ,meta,animate=true){
   }
   if(cls==='bot' && origQ){
     const fb=document.createElement('div'); fb.className='fb';
-    const up=document.createElement('button'); up.textContent='Good'; up.onclick=()=>sendFb(origQ,text,'+',fb);
-    const dn=document.createElement('button'); dn.textContent='Needs fix'; dn.onclick=()=>sendFb(origQ,text,'-',fb);
-    fb.appendChild(up); fb.appendChild(dn); div.appendChild(fb);
+    const up=document.createElement('button'); up.textContent='👍'; up.title='Good'; up.onclick=()=>sendFb(origQ,text,'+',fb);
+    const dn=document.createElement('button'); dn.textContent='👎'; dn.title='Needs fix'; dn.onclick=()=>sendFb(origQ,text,'-',fb);
+    const rg=document.createElement('button'); rg.textContent='↻'; rg.title='Regenerate'; rg.onclick=()=>{qEl.value=origQ; send();};
+    fb.appendChild(up); fb.appendChild(dn); fb.appendChild(rg); div.appendChild(fb);
+  }
+  if(cls==='user'){
+    const ed=document.createElement('button'); ed.textContent='✎'; ed.title='Edit prompt';
+    ed.style.cssText='background:transparent;border:none;color:rgba(255,255,255,.75);cursor:pointer;font-size:12px;float:right;margin-left:8px';
+    ed.onclick=()=>{qEl.value=text; qEl.focus();};
+    div.insertBefore(ed,div.firstChild);
   }
   log.appendChild(div); log.scrollTop=log.scrollHeight; return div;
 }
@@ -406,9 +418,15 @@ def handle_query(raw_q: str):
     mem_hit = search_memory(STATE["learned"], q)
     if mem_hit:
         ans = apply_lang_pack(smart_format(q, mem_hit["a"]), target_lang, STATE["lang_packs"])
-        steps.append("Matched verified entry in Permanent Memory")
         STATE["history"] = f"{STATE['history']}User: {q}\nAssistant: {ans}\n"[-1500:]
-        return ans, "Permanent Memory", {"steps": steps, "confidence": 92}
+        return ans, "Permanent Memory", {"steps": steps + ["Matched verified entry in Permanent Memory"], "confidence": 92}
+    if any(w in low for w in ["what is ", "who is ", "tell me about ", "explain ", "define ", "kya hai", "kaun hai"]):
+        info, conf, sources = web_search_verified(q)
+        if info and conf >= 0.6 and verify_relevance(q, info):
+            save_memory(STATE["mem_path"], q, info)
+            STATE["learned"].append({"q": q, "a": info})
+            steps.extend([f"Auto-verified via {', '.join(sources)} ({conf:.0%})", "Saved to Permanent Memory"])
+            return smart_format(q, info), f"Web Verified • {', '.join(sources)}", {"steps": steps, "confidence": int(conf * 100)}
     hist = STATE["history"]
     if STATE["think"] == "high":
         prompt = f"{hist}User: {q}\nAssistant (think step-by-step critically, be accurate and concise):"
