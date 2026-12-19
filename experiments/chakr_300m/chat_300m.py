@@ -142,7 +142,7 @@ def load_lang_packs(lp_path: Path) -> dict:
 def detect_language(text: str) -> str:
     if any("\u0900" <= c <= "\u097f" for c in text):
         return "hi"
-    if any(w in text.lower() for w in ["kya", "kaun", "kaise", "hai", "batao", "mujhe", "hindi", "samjhao"]):
+    if any(w in text.lower() for w in ["kya", "kaun", "kaise", "hai", "batao", "mujhe", "hindi", "samjhao", "sunao", "jod", "ghata", "kitna", "kitne", "agr", "agar"]):
         return "hinglish"
     return "en"
 
@@ -253,7 +253,8 @@ def try_safe_math(text: str):
         "eighty": "80", "ninety": "90", "hundred": "100", "thousand": "1000",
     }
     s = text.lower()
-    s = re.sub(r"\b(plus|add|aur)\b", "+", s)
+    s = re.sub(r"\b(\d+(?:\.\d+)?)\s+me\s+(\d+(?:\.\d+)?)\s+jod(?:\s+de|\s+do)?\b", r"\1 + \2", s)
+    s = re.sub(r"\b(plus|add|aur|jod)\b", "+", s)
     s = re.sub(r"\b(minus|subtract|ghata)\b", "-", s)
     s = re.sub(r"\b(multiplied by|times|into|guna)\b", "*", s)
     s = re.sub(r"\b(divided by|upon|by)\b", "/", s)
