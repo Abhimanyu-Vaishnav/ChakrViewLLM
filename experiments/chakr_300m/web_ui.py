@@ -71,6 +71,9 @@ HTML_PAGE = r"""<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ChakrView Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
   :root[data-theme="light"] {
     --bg: #fffaf4;
@@ -114,7 +117,7 @@ HTML_PAGE = r"""<!doctype html>
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; }
   body {
-    font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-family: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     background: var(--bg);
     color: var(--text);
     display: flex;
@@ -334,12 +337,77 @@ HTML_PAGE = r"""<!doctype html>
   .msg-row.user .u-edit:hover { opacity: 1; color: var(--accent); background: var(--accent-soft); }
 
   .msg-row.bot .bubble {
-    background: var(--panel);
-    border: 1px solid var(--border);
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    padding: 6px 2px;
     color: var(--text);
-    border-bottom-left-radius: 5px;
-    width: min(100%, 720px);
+    width: 100%;
+    max-width: 100%;
+    white-space: normal;
   }
+  .md-body p { margin: 0 0 8px; }
+  .md-body p:last-child { margin-bottom: 0; }
+  .md-body h1, .md-body h2, .md-body h3 { margin: 12px 0 6px; color: var(--accent); font-weight: 700; line-height: 1.3; }
+  .md-body h1 { font-size: 1.2em; } .md-body h2 { font-size: 1.1em; } .md-body h3 { font-size: 1em; }
+  .md-body ul { margin: 6px 0 8px 18px; padding: 0; }
+  .md-body li { margin: 3px 0; }
+  .md-body code {
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-size: .88em; background: var(--accent-soft); padding: 2px 6px; border-radius: 6px;
+  }
+  .code-wrap {
+    margin: 10px 0; border-radius: 12px; border: 1px solid var(--border);
+    background: var(--panel-alt); overflow: hidden;
+  }
+  .code-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 6px 12px; font-size: 11px; color: var(--muted);
+    border-bottom: 1px solid var(--border); font-family: "JetBrains Mono", monospace;
+  }
+  .code-copy {
+    border: 1px solid var(--border); background: var(--panel); color: var(--text);
+    border-radius: 6px; padding: 2px 8px; font-size: 11px; cursor: pointer;
+  }
+  .code-copy:hover { border-color: var(--accent); color: var(--accent); }
+  .code-wrap pre {
+    margin: 0; padding: 12px; overflow-x: auto;
+    font-family: "JetBrains Mono", monospace; font-size: 13px; line-height: 1.5;
+  }
+  .hist-search {
+    width: 100%; padding: 7px 10px; border-radius: 9px; font-size: 12.5px;
+    border: 1px solid var(--border); background: var(--panel); color: var(--text); outline: none;
+  }
+  .hist-search:focus { border-color: var(--accent); }
+  #dropOverlay {
+    display: none; position: fixed; inset: 0; z-index: 100;
+    background: rgba(217,119,6,.16); backdrop-filter: blur(6px);
+    border: 3px dashed var(--accent); align-items: center; justify-content: center;
+    font-size: 22px; font-weight: 700; color: var(--accent);
+  }
+  #dropOverlay.show { display: flex; }
+  #cmdModal {
+    display: none; position: fixed; inset: 0; z-index: 90;
+    background: rgba(0,0,0,.38); backdrop-filter: blur(4px);
+    align-items: flex-start; justify-content: center; padding-top: 14vh;
+  }
+  #cmdModal.open { display: flex; }
+  .cmd-box {
+    width: min(500px, 92vw); background: var(--panel); border: 1px solid var(--border);
+    border-radius: 16px; box-shadow: var(--shadow); overflow: hidden;
+  }
+  #cmdInput {
+    width: 100%; border: none; border-bottom: 1px solid var(--border);
+    background: transparent; color: var(--text); padding: 14px 16px; font-size: 14.5px; outline: none;
+  }
+  .cmd-list { max-height: 280px; overflow-y: auto; padding: 6px; }
+  .cmd-item {
+    width: 100%; text-align: left; border: none; background: transparent;
+    color: var(--text); padding: 10px 12px; border-radius: 9px; font-size: 13px; cursor: pointer;
+    display: flex; justify-content: space-between;
+  }
+  .cmd-item:hover { background: var(--accent-soft); color: var(--accent); }
+  .mic-btn.listening { border-color: var(--danger); color: var(--danger); animation: pulse 1.2s infinite; }
 
   .meta-top {
     display: flex;
@@ -621,8 +689,10 @@ HTML_PAGE = r"""<!doctype html>
 
 <aside class="left" id="leftBar">
   <button class="new-chat" onclick="newChat()">＋ New Chat</button>
+  <input id="histSearch" class="hist-search" placeholder="Search chats..." oninput="renderSidebar()">
   <div class="side-label">History</div>
   <div id="histList"></div>
+  <button class="act-btn" style="width:100%;padding:7px" onclick="exportChat()" title="Export active chat as Markdown">⬇ Export .md</button>
 </aside>
 
 <div class="shell">
@@ -634,6 +704,7 @@ HTML_PAGE = r"""<!doctype html>
       <span class="status-pill" id="statusPill">Loading...</span>
     </div>
     <div class="h-right">
+      <button class="icon-btn" onclick="openCmd()" title="Command Palette (Ctrl+K)">⌘</button>
       <a class="icon-btn" href="/readme" target="_blank" title="README & Benchmarks">📖</a>
       <button class="icon-btn" id="themeBtn" onclick="toggleTheme()" title="Switch Light/Dark Theme">🌙</button>
       <button class="icon-btn" onclick="toggleRight()" title="Tools & Settings">⚙</button>
@@ -668,7 +739,10 @@ HTML_PAGE = r"""<!doctype html>
             <option value="high">Think: High</option>
           </select>
         </div>
-        <button id="sendBtn" onclick="send()" title="Send">↑</button>
+        <div style="display:flex;align-items:center;gap:6px">
+          <button type="button" class="attach-pill mic-btn" id="micBtn" onclick="toggleMic()" title="Voice Input">🎙</button>
+          <button id="sendBtn" onclick="send()" title="Send">↑</button>
+        </div>
       </div>
     </div>
   </main>
@@ -720,6 +794,14 @@ HTML_PAGE = r"""<!doctype html>
     <a class="readme-link" href="/readme" target="_blank">📖 Open Full README & Benchmarks</a>
   </div>
 </aside>
+
+<div id="dropOverlay">Drop PDF, Image or Text file to analyze</div>
+<div id="cmdModal" onclick="if(event.target===this)closeCmd()">
+  <div class="cmd-box">
+    <input id="cmdInput" placeholder="Type a command (Ctrl+K)..." oninput="renderCmds(this.value)">
+    <div class="cmd-list" id="cmdList"></div>
+  </div>
+</div>
 
 <script>
 const log = document.getElementById('log');
@@ -846,9 +928,114 @@ async function loadStatus() {
   }
 }
 
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+function renderMarkdown(raw) {
+  const blocks = [];
+  let text = String(raw).replace(/```([\w-]*)\n([\s\S]*?)```/g, (_, lang, code) => {
+    const idx = blocks.length;
+    blocks.push(`<div class="code-wrap"><div class="code-head"><span>${escHtml(lang || 'code')}</span><button type="button" class="code-copy" onclick="copyCode(this)">Copy</button></div><pre><code>${escHtml(code.trimEnd())}</code></pre></div>`);
+    return `\u0000BLOCK${idx}\u0000`;
+  });
+  text = escHtml(text);
+  text = text.replace(/`([^`\n]+)`/g, '<code>$1</code>');
+  text = text.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+  const lines = text.split('\n');
+  let out = [], inList = false;
+  for (const ln of lines) {
+    const t = ln.trim();
+    if (/^\u0000BLOCK(\d+)\u0000$/.test(t)) {
+      if (inList) { out.push('</ul>'); inList = false; }
+      out.push(t);
+    } else if (/^###\s+/.test(t)) {
+      if (inList) { out.push('</ul>'); inList = false; }
+      out.push(`<h3>${t.slice(4)}</h3>`);
+    } else if (/^##\s+/.test(t)) {
+      if (inList) { out.push('</ul>'); inList = false; }
+      out.push(`<h2>${t.slice(3)}</h2>`);
+    } else if (/^#\s+/.test(t)) {
+      if (inList) { out.push('</ul>'); inList = false; }
+      out.push(`<h1>${t.slice(2)}</h1>`);
+    } else if (/^[-*]\s+/.test(t)) {
+      if (!inList) { out.push('<ul>'); inList = true; }
+      out.push(`<li>${t.slice(2)}</li>`);
+    } else if (!t) {
+      if (inList) { out.push('</ul>'); inList = false; }
+    } else {
+      if (inList) { out.push('</ul>'); inList = false; }
+      out.push(`<p>${t}</p>`);
+    }
+  }
+  if (inList) out.push('</ul>');
+  return out.join('').replace(/\u0000BLOCK(\d+)\u0000/g, (_, i) => blocks[Number(i)]);
+}
+function copyCode(btnEl) {
+  const code = btnEl.closest('.code-wrap').querySelector('code').textContent;
+  navigator.clipboard.writeText(code);
+  const old = btnEl.textContent; btnEl.textContent = 'Copied';
+  setTimeout(() => { btnEl.textContent = old; }, 1200);
+}
+function exportChat() {
+  const s = sessions.find(x => x.id === curId);
+  if (!s || !s.msgs.length) return;
+  const md = `# ${s.title}\n\n` + s.msgs.map(m => `### ${m.cls === 'user' ? 'You' : (m.tag || 'ChakrView')}\n\n${m.text}\n`).join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([md], { type: 'text/markdown' }));
+  a.download = `${(s.title || 'chakrview-chat').replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.md`;
+  a.click();
+}
+const CMDS = [
+  { name: 'New Chat', hint: 'Clear session', run: () => newChat() },
+  { name: 'Toggle Theme', hint: 'Light / Dark', run: () => toggleTheme() },
+  { name: 'Think: High', hint: 'Deep reasoning', run: () => { document.getElementById('thinkSel').value='high'; setThink('high'); } },
+  { name: 'Think: Low', hint: 'Fast replies', run: () => { document.getElementById('thinkSel').value='low'; setThink('low'); } },
+  { name: 'Attach File / PDF / Image', hint: 'OCR supported', run: () => document.getElementById('fileIn').click() },
+  { name: 'Export Chat (.md)', hint: 'Download Markdown', run: () => exportChat() },
+  { name: 'Open README & Benchmarks', hint: '/readme', run: () => window.open('/readme', '_blank') },
+];
+function openCmd() { document.getElementById('cmdModal').classList.add('open'); const inp=document.getElementById('cmdInput'); inp.value=''; renderCmds(''); inp.focus(); }
+function closeCmd() { document.getElementById('cmdModal').classList.remove('open'); }
+function renderCmds(f) {
+  const list = document.getElementById('cmdList'); list.innerHTML = '';
+  CMDS.filter(c => c.name.toLowerCase().includes(f.toLowerCase())).forEach(c => {
+    const b = document.createElement('button'); b.className = 'cmd-item';
+    b.innerHTML = `<span>${c.name}</span><span style="color:var(--muted);font-size:11.5px">${c.hint}</span>`;
+    b.onclick = () => { closeCmd(); c.run(); };
+    list.appendChild(b);
+  });
+}
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openCmd(); }
+  if (e.key === 'Escape') closeCmd();
+});
+// Drag-and-drop file upload anywhere on window
+window.addEventListener('dragover', (e) => { e.preventDefault(); document.getElementById('dropOverlay').classList.add('show'); });
+window.addEventListener('dragleave', (e) => { if (!e.relatedTarget) document.getElementById('dropOverlay').classList.remove('show'); });
+window.addEventListener('drop', (e) => {
+  e.preventDefault();
+  document.getElementById('dropOverlay').classList.remove('show');
+  const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+  if (f) handleFileObj(f);
+});
+// Browser Voice Input (Web Speech API)
+let rec = null;
+function toggleMic() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const mb = document.getElementById('micBtn');
+  if (!SR) { addMsg('bot', 'Voice input is not supported in this browser.', 'Voice', '', null, false); return; }
+  if (rec) { rec.stop(); rec = null; mb.classList.remove('listening'); return; }
+  rec = new SR(); rec.lang = 'en-IN'; rec.interimResults = false;
+  mb.classList.add('listening');
+  rec.onresult = (e) => { qEl.value = (qEl.value + ' ' + e.results[0][0].transcript).trim(); qEl.focus(); };
+  rec.onend = () => { rec = null; mb.classList.remove('listening'); };
+  rec.start();
+}
+
 function renderSidebar() {
   hList.innerHTML = '';
-  sessions.forEach(s => {
+  const filter = (document.getElementById('histSearch')?.value || '').toLowerCase();
+  sessions.filter(s => (s.title || 'New Chat').toLowerCase().includes(filter)).forEach(s => {
     const d = document.createElement('div');
     d.className = 'h-item' + (s.id === curId ? ' active' : '');
     const lbl = document.createElement('span');
@@ -968,26 +1155,29 @@ function addMsg(cls, text, tag, origQ, meta, animate = true) {
   }
 
   const body = document.createElement('div');
+  body.className = 'md-body';
   bubble.appendChild(body);
 
   if (animate) {
     body.classList.add('cursor');
     let i = 0;
-    const chunk = text.length > 260 ? 5 : 2;
-    const speed = text.length > 260 ? 8 : 16;
+    const chunk = text.length > 260 ? 6 : 3;
+    const speed = text.length > 260 ? 8 : 14;
     if (curTypeTimer) clearInterval(curTypeTimer);
     curTypeTimer = setInterval(() => {
-      body.textContent += text.slice(i, i + chunk);
       i += chunk;
-      log.scrollTop = log.scrollHeight;
       if (i >= text.length) {
+        body.innerHTML = renderMarkdown(text);
         clearInterval(curTypeTimer);
         curTypeTimer = null;
         body.classList.remove('cursor');
+      } else {
+        body.textContent = text.slice(0, i);
       }
+      log.scrollTop = log.scrollHeight;
     }, speed);
   } else {
-    body.textContent = text;
+    body.innerHTML = renderMarkdown(text);
   }
 
   if (meta && meta.tokens !== undefined) {
@@ -1013,6 +1203,9 @@ function addMsg(cls, text, tag, origQ, meta, animate = true) {
   if (origQ) {
     const acts = document.createElement('div');
     acts.className = 'actions';
+    const cp = document.createElement('button');
+    cp.className = 'act-btn'; cp.textContent = '⧉'; cp.title = 'Copy reply';
+    cp.onclick = () => { navigator.clipboard.writeText(text); cp.textContent = '✓'; setTimeout(() => { cp.textContent = '⧉'; }, 1000); };
     const up = document.createElement('button');
     up.className = 'act-btn'; up.textContent = '👍'; up.title = 'Good answer';
     up.onclick = () => sendFb(origQ, text, '+', acts);
@@ -1022,7 +1215,7 @@ function addMsg(cls, text, tag, origQ, meta, animate = true) {
     const rg = document.createElement('button');
     rg.className = 'act-btn'; rg.textContent = '↻'; rg.title = 'Regenerate';
     rg.onclick = () => { if (!isBusy) { qEl.value = origQ; send(); } };
-    acts.appendChild(up); acts.appendChild(dn); acts.appendChild(rg);
+    acts.appendChild(cp); acts.appendChild(up); acts.appendChild(dn); acts.appendChild(rg);
     bubble.appendChild(acts);
   }
 
@@ -1087,8 +1280,7 @@ async function setThink(level) {
   });
 }
 
-async function uploadFile(ev) {
-  const f = ev.target.files[0];
+function handleFileObj(f) {
   if (!f || isBusy) return;
   const reader = new FileReader();
   reader.onload = async () => {
@@ -1115,6 +1307,10 @@ async function uploadFile(ev) {
     setBusy(false);
   };
   reader.readAsDataURL(f);
+}
+async function uploadFile(ev) {
+  const f = ev.target.files[0];
+  if (f) handleFileObj(f);
   ev.target.value = '';
 }
 
@@ -1482,9 +1678,20 @@ class WebHandler(BaseHTTPRequestHandler):
     def log_message(self, format, *args):
         pass
 
+    def _cors_headers(self):
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self._cors_headers()
+        self.end_headers()
+
     def _send_json(self, obj, code=200):
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
+        self._cors_headers()
         self.end_headers()
         self.wfile.write(json.dumps(obj, ensure_ascii=False).encode("utf-8"))
 
