@@ -226,7 +226,7 @@ function addMsg(cls,text,tag,origQ,meta,animate=true){
     const sum=document.createElement('summary'); sum.textContent=`How I reached this answer (${meta.steps.length} steps)`;
     det.appendChild(sum);
     const ul=document.createElement('div'); ul.style.marginTop='4px';
-    ul.textContent=meta.steps.map((s,idx)=>`${idx+1}. ${s}`).join('\n');
+    ul.textContent=meta.steps.map((s,idx)=>`${idx+1}. ${s}`).join('\\n');
     det.appendChild(ul); div.appendChild(det);
   }
   if(cls==='bot' && origQ){
