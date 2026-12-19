@@ -573,27 +573,24 @@ def main():
         fb = input("Feedback [+ good / - bad / Enter skip]: ").strip()
         if fb == "+":
             rl_points += 1
-            rl_updates += 1
-            loss_val = online_learn_step(model, rl_opt, tok, prompt, reply, device)
-            save_memory(fb_path, user_msg, reply)
-            print(f"[RL] +1 point (Total: {rl_points}) | Reinforced (loss={loss_val:.3f})\n")
+            if len(reply.strip()) >= 4:
+                save_memory(fb_path, user_msg, reply)
+                print(f"[RL] +1 point (Total: {rl_points}) | Queued for safe offline DPO (no live weight overwrite).\n")
+            else:
+                print(f"[RL] +1 point (Total: {rl_points}) | Skipped saving too-short reply.\n")
             history = f"{prompt} {reply}\n"
         elif fb == "-":
             rl_points -= 1
             better = input("Better answer (or Enter to skip): ").strip()
-            if better:
-                rl_updates += 1
-                loss_val = online_learn_step(model, rl_opt, tok, prompt, better, device)
+            if len(better) >= 4:
                 save_memory(fb_path, user_msg, better)
-                print(f"[RL] -1 point (Total: {rl_points}) | Learned correction (loss={loss_val:.3f})\n")
+                print(f"[RL] -1 point (Total: {rl_points}) | Correction queued for safe offline DPO.\n")
                 history = f"{prompt} {better}\n"
             else:
-                print(f"[RL] -1 point (Total: {rl_points})\n")
+                print(f"[RL] -1 point (Total: {rl_points}) | Not saved (empty/too short).\n")
                 history = f"{prompt} {reply}\n"
         else:
             history = f"{prompt} {reply}\n"
-        if rl_updates > 0 and rl_updates % 5 == 0:
-            torch.save({"model_state_dict": model.state_dict()}, rl_ckpt)
         history = history[-1500:]
 
 
