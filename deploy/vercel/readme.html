@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ChakrView Studio — README & Benchmarks</title>
+<style>
+  body { font-family: "Inter", system-ui, sans-serif; background: #fffaf4; color: #2a1810; max-width: 880px; margin: 0 auto; padding: 36px 22px; line-height: 1.6; }
+  h1 { margin: 0 0 8px; color: #b45309; font-size: 30px; }
+  h2 { margin: 0 0 10px; color: #d97706; font-size: 18px; }
+  a { color: #b45309; font-weight: 600; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .links { margin-bottom: 22px; display: flex; gap: 14px; flex-wrap: wrap; }
+  .card { background: #fff; border: 1px solid #edd2b5; border-radius: 16px; padding: 20px 24px; margin: 16px 0; box-shadow: 0 6px 24px rgba(180,83,9,.06); }
+  table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 14px; }
+  th, td { border: 1px solid #edd2b5; padding: 9px 12px; text-align: left; }
+  th { background: #fdeed9; color: #2a1810; }
+  code { background: #fdeed9; padding: 2px 6px; border-radius: 5px; font-size: 13px; }
+</style>
+</head>
+<body>
+  <h1>ChakrView Studio — v0.11.0-alpha</h1>
+  <div class="links">
+    <a href="/index.html">← Back to Chat</a>
+    <a href="https://github.com/Abhimanyu-Vaishnav/ChakrViewLLM" target="_blank">GitHub Repo</a>
+    <a href="https://huggingface.co/AbhimanyuVaishnav/chakr-300m-ckpt" target="_blank">Hugging Face Hub</a>
+  </div>
+  <div class="card">
+    <h2>Alpha Prototype Notice</h2>
+    <p><b>ChakrView (ChakrGenesis300M)</b> is an <b>early alpha prototype</b> built from scratch (<code>253M</code> parameters) for low-resource hardware. It is <b>not</b> a finished production assistant yet.</p>
+  </div>
+  <div class="card">
+    <h2>What Works Reliably Right Now</h2>
+    <ul>
+      <li><b>Exact & Hinglish Word-Math:</b> Instant deterministic calculation (<code>99 me 99 jod de</code>, <code>seven minus 2</code>).</li>
+      <li><b>PDF & Image Offline OCR:</b> Extracts text from scanned PDFs and images locally with persistent follow-up Q&A.</li>
+      <li><b>Verified Web Search:</b> Cross-checks DuckDuckGo + Wikipedia with confidence gating before saving to memory.</li>
+      <li><b>Hands-Free Voice Mode:</b> Animated waveform, auto-send, spoken reply, and echo-proof barge-in.</li>
+      <li><b>Python Sandbox (local):</b> Runs snippets safely with a 5-second timeout.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h2>Current Limitations (Honest Notes)</h2>
+    <p>Base pretraining is currently only <b>~0.32B tokens (20,000 steps)</b>, compared to 600B+ tokens used by commercial SLMs. Because of this, open-ended facts generated purely from neural weights can hallucinate or be inaccurate. Always double-check important information and use <code>/search</code> for verified facts.</p>
+  </div>
+  <div class="card">
+    <h2>How It Will Be Trained Further</h2>
+    <ul>
+      <li><b>Stage 1 (Pretraining Scale-Up):</b> Continue pretraining from 20K to 50K-100K steps on high-quality educational corpora (<code>cosmopedia</code> / <code>FineWeb-Edu</code>).</li>
+      <li><b>Stage 2 (Multi-Turn SFT):</b> Expand multi-turn English + Hindi + Hinglish conversational fine-tuning.</li>
+      <li><b>Stage 3 (Offline DPO / RLHF):</b> Refine weights safely using verified thumbs feedback collected in <code>memory/rl_feedback.jsonl</code>.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h2>Support This Project</h2>
+    <p>Building an SLM from scratch takes compute and time. If you enjoy following the journey, consider supporting development:</p>
+    <p><a href="https://buymeacoffee.com/abhimanyuvaishnav" target="_blank" style="display:inline-block;background:#ffdd00;color:#2a1810;padding:9px 16px;border-radius:999px;border:1px solid #e6c200;text-decoration:none;font-weight:700">☕ Buy Me a Coffee</a></p>
+  </div>
+  <div class="card">
+    <h2>Verified Benchmarks & Tests</h2>
+    <table>
+      <tr><th>Suite</th><th>Result</th></tr>
+      <tr><td>Agent Tool Routing & Safety Suite</td><td><b>100 / 100 PASSED</b></td></tr>
+      <tr><td>Pytest Smoke Suite (<code>tests/test_chakr300m_smoke.py</code>)</td><td><b>5 / 5 PASSED</b></td></tr>
+      <tr><td>INT8 Quantized Export Size</td><td><b>261.7 MB</b> (CPU/Edge)</td></tr>
+    </table>
+  </div>
+  <div class="card">
+    <h2>Commands & Built-in Tools</h2>
+    <table>
+      <tr><th>Command</th><th>Description</th></tr>
+      <tr><td><code>/search &lt;query&gt;</code></td><td>Multi-source web verification (DuckDuckGo + Wikipedia) with confidence gating</td></tr>
+      <tr><td><code>＋</code> Attach File / <code>/doc</code></td><td>Real PDF (<code>pypdf</code>) & text extraction with persistent follow-up Q&A</td></tr>
+      <tr><td><code>/summarize &lt;text&gt;</code></td><td>Zero-hallucination extractive summary of pasted text or attached file</td></tr>
+      <tr><td><code>/run_py &lt;code&gt;</code></td><td>Safe 5-second Python execution sandbox</td></tr>
+      <tr><td><code>/think low|medium|high</code></td><td>Adjust reasoning depth</td></tr>
+      <tr><td><code>/reset</code></td><td>Clear session history & active attached file context</td></tr>
+    </table>
+  </div>
+  <div class="card">
+    <h2>Checkpoints</h2>
+    <table>
+      <tr><th>File</th><th>Size</th><th>Device</th></tr>
+      <tr><td><code>chakr_300m_sft.pt</code></td><td>1.01 GB</td><td>CUDA GPU (recommended)</td></tr>
+      <tr><td><code>chakr_300m_int8.pt</code></td><td>261.7 MB</td><td>CPU / Edge devices</td></tr>
+      <tr><td><code>chakr_300m_latest.pt</code></td><td>3.04 GB</td><td>Pretrained base (20K steps)</td></tr>
+    </table>
+  </div>
+  <div class="card">
+    <h2>Honest Limitations</h2>
+    <p>Base pretraining is currently ~0.32B tokens (20K steps), so open-ended multi-turn chat is still improving as pretraining scales toward 50K–100K steps. Live single-turn weight updates are disabled to avoid overfitting; thumbs feedback is queued safely in <code>memory/rl_feedback.jsonl</code> for offline DPO.</p>
+  </div>
+</body>
+</html>
