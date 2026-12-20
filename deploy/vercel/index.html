@@ -1081,7 +1081,7 @@ window.addEventListener('drop', (e) => {
   const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
   if (f) handleFileObj(f);
 });
-// Hands-Free Continuous Voice Conversation (speak -> reply aloud -> listen again)
+// Hands-Free Continuous Voice Conversation with Barge-In (interrupts AI speech when user speaks)
 let rec = null, voiceLoop = false;
 function toggleMic() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -1098,7 +1098,7 @@ function toggleMic() {
   startListeningTurn();
 }
 function startListeningTurn() {
-  if (!voiceLoop) return;
+  if (!voiceLoop || rec) return;
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const mb = document.getElementById('micBtn');
   const vw = document.getElementById('voiceWave');
@@ -1110,8 +1110,15 @@ function startListeningTurn() {
   let finalText = '';
   mb.classList.add('listening');
   vw.classList.add('show');
-  vt.textContent = 'Voice conversation ON — speak now...';
+  vt.textContent = ('speechSynthesis' in window && window.speechSynthesis.speaking)
+    ? 'Speaking — speak anytime to interrupt...'
+    : 'Voice conversation ON — speak now...';
   rec.onresult = (e) => {
+    // Barge-in: stop AI speaking the instant user starts talking
+    if ('speechSynthesis' in window && window.speechSynthesis.speaking) {
+      window.speechSynthesis.cancel();
+    }
+    if (curTypeTimer) { clearInterval(curTypeTimer); curTypeTimer = null; }
     let interim = '';
     for (let i = e.resultIndex; i < e.results.length; i++) {
       const tr = e.results[i][0].transcript;
@@ -1122,16 +1129,20 @@ function startListeningTurn() {
     vt.textContent = combined || 'Listening...';
     qEl.value = combined;
   };
-  rec.onerror = () => { vt.textContent = 'Mic error — check permission'; voiceLoop = false; };
+  rec.onerror = (ev) => {
+    if (ev.error === 'no-speech' && voiceLoop) return;
+    vt.textContent = 'Mic error — check permission';
+    voiceLoop = false;
+  };
   rec.onend = () => {
     mb.classList.remove('listening');
     vw.classList.remove('show');
     rec = null;
     const toSend = qEl.value.trim();
     if (toSend && !isBusy) send(true);
-    else if (voiceLoop && !isBusy) setTimeout(startListeningTurn, 300);
+    else if (voiceLoop && !isBusy) setTimeout(startListeningTurn, 250);
   };
-  rec.start();
+  try { rec.start(); } catch (_) { rec = null; }
 }
 function speakText(text, onDone) {
   if (!('speechSynthesis' in window)) { if (onDone) onDone(); return; }
@@ -1140,6 +1151,8 @@ function speakText(text, onDone) {
   u.lang = /[\u0900-\u097f]/.test(text) ? 'hi-IN' : 'en-IN';
   if (onDone) u.onend = onDone;
   window.speechSynthesis.speak(u);
+  // Start barge-in listening immediately while AI is speaking
+  if (voiceLoop && !rec) setTimeout(startListeningTurn, 150);
 }
 
 function renderSidebar() {
