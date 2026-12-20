@@ -1081,15 +1081,24 @@ window.addEventListener('drop', (e) => {
   const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
   if (f) handleFileObj(f);
 });
-// Hands-Free Continuous Voice Conversation with Barge-In (interrupts AI speech when user speaks)
-let rec = null, voiceLoop = false;
+// Hands-Free Continuous Voice Conversation (echo-proof: pauses mic while speaking + cooldown)
+let rec = null, voiceLoop = false, aiSpeaking = false, lastSpoken = '';
 function toggleMic() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) { addMsg('bot', 'Voice input is not supported in this browser. Try Chrome or Edge.', 'Voice', '', null, false); return; }
+  // If AI is currently speaking, tap mic to interrupt it and listen immediately
+  if (aiSpeaking && 'speechSynthesis' in window) {
+    window.speechSynthesis.cancel();
+    aiSpeaking = false;
+    voiceLoop = true;
+    setTimeout(startListeningTurn, 180);
+    return;
+  }
   if (voiceLoop || rec) {
     voiceLoop = false;
     if (rec) rec.stop();
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    aiSpeaking = false;
     document.getElementById('micBtn').classList.remove('listening');
     document.getElementById('voiceWave').classList.remove('show');
     return;
@@ -1098,7 +1107,7 @@ function toggleMic() {
   startListeningTurn();
 }
 function startListeningTurn() {
-  if (!voiceLoop || rec) return;
+  if (!voiceLoop || rec || aiSpeaking) return;
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const mb = document.getElementById('micBtn');
   const vw = document.getElementById('voiceWave');
@@ -1110,15 +1119,8 @@ function startListeningTurn() {
   let finalText = '';
   mb.classList.add('listening');
   vw.classList.add('show');
-  vt.textContent = ('speechSynthesis' in window && window.speechSynthesis.speaking)
-    ? 'Speaking — speak anytime to interrupt...'
-    : 'Voice conversation ON — speak now...';
+  vt.textContent = 'Voice conversation ON — speak now...';
   rec.onresult = (e) => {
-    // Barge-in: stop AI speaking the instant user starts talking
-    if ('speechSynthesis' in window && window.speechSynthesis.speaking) {
-      window.speechSynthesis.cancel();
-    }
-    if (curTypeTimer) { clearInterval(curTypeTimer); curTypeTimer = null; }
     let interim = '';
     for (let i = e.resultIndex; i < e.results.length; i++) {
       const tr = e.results[i][0].transcript;
@@ -1139,20 +1141,46 @@ function startListeningTurn() {
     vw.classList.remove('show');
     rec = null;
     const toSend = qEl.value.trim();
+    // Ignore accidental echo of AI's own last sentence
+    if (toSend && lastSpoken && lastSpoken.toLowerCase().includes(toSend.toLowerCase()) && toSend.length > 6) {
+      qEl.value = '';
+      if (voiceLoop && !isBusy && !aiSpeaking) setTimeout(startListeningTurn, 350);
+      return;
+    }
     if (toSend && !isBusy) send(true);
-    else if (voiceLoop && !isBusy) setTimeout(startListeningTurn, 250);
+    else if (voiceLoop && !isBusy && !aiSpeaking) setTimeout(startListeningTurn, 350);
   };
   try { rec.start(); } catch (_) { rec = null; }
 }
 function speakText(text, onDone) {
   if (!('speechSynthesis' in window)) { if (onDone) onDone(); return; }
+  // Stop mic while AI speaks to prevent speaker echo loop
+  if (rec) { try { rec.stop(); } catch (_) {} rec = null; }
   window.speechSynthesis.cancel();
+  aiSpeaking = true;
+  lastSpoken = String(text || '');
+  const mb = document.getElementById('micBtn');
+  const vw = document.getElementById('voiceWave');
+  const vt = document.getElementById('voiceTxt');
+  mb.classList.add('listening');
+  vw.classList.add('show');
+  vt.textContent = 'Speaking — tap mic to interrupt';
   const u = new SpeechSynthesisUtterance(text);
   u.lang = /[\u0900-\u097f]/.test(text) ? 'hi-IN' : 'en-IN';
-  if (onDone) u.onend = onDone;
+  u.onend = () => {
+    aiSpeaking = false;
+    mb.classList.remove('listening');
+    vw.classList.remove('show');
+    // 450ms cooldown so trailing speaker echo never triggers mic
+    if (onDone) setTimeout(onDone, 450);
+  };
+  u.onerror = () => {
+    aiSpeaking = false;
+    mb.classList.remove('listening');
+    vw.classList.remove('show');
+    if (onDone) setTimeout(onDone, 450);
+  };
   window.speechSynthesis.speak(u);
-  // Start barge-in listening immediately while AI is speaking
-  if (voiceLoop && !rec) setTimeout(startListeningTurn, 150);
 }
 
 function renderSidebar() {
