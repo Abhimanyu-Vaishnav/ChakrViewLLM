@@ -135,6 +135,7 @@
   .shell { flex: 1; display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
 
   header {
+    position: relative;
     height: 58px;
     display: flex;
     align-items: center;
@@ -392,7 +393,21 @@
   }
   details.reason .r-body { margin-top: 6px; line-height: 1.5; white-space: pre-wrap; }
 
-  .actions { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+  .actions { display: flex; align-items: center; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  .ai-note { margin-top: 6px; font-size: 11px; color: var(--muted); opacity: .82; }
+  .coffee-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    text-decoration: none; font-size: 12px; font-weight: 700;
+    color: #2a1810; background: #ffdd00; border: 1px solid #e6c200;
+    padding: 6px 12px; border-radius: 999px; cursor: pointer;
+    box-shadow: 0 3px 12px rgba(255,221,0,.28);
+    transition: all .18s ease; white-space: nowrap;
+  }
+  .coffee-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(255,221,0,.42); }
+  header::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent); opacity: .6;
+  }
   .act-btn {
     border: 1px solid var(--border);
     background: var(--panel-alt);
@@ -632,7 +647,10 @@
     border-radius: 13px;
     padding: 11px 12px;
     box-shadow: var(--shadow-sm);
+    animation: fadeIn .32s ease both;
+    transition: transform .18s ease, box-shadow .18s ease;
   }
+  .card:hover { transform: translateY(-1px); box-shadow: var(--shadow); }
   .card h3 {
     margin: 0 0 8px;
     font-size: 11.5px;
@@ -700,6 +718,7 @@
       <span class="status-pill" id="statusPill">Loading...</span>
     </div>
     <div class="h-right">
+      <a class="coffee-btn" href="https://buymeacoffee.com/abhimanyuvaishnav" target="_blank" title="Support ChakrView">☕ Support</a>
       <button class="icon-btn" onclick="openCmd()" title="Command Palette (Ctrl+K)">⌘</button>
       <a class="icon-btn" href="/readme.html" target="_blank" title="README & Benchmarks">📖</a>
       <button class="icon-btn" id="themeBtn" onclick="toggleTheme()" title="Switch Light/Dark Theme">🌙</button>
@@ -793,6 +812,10 @@
     </div>
   </div>
 
+  <div class="card">
+    <h3>Support Development</h3>
+    <a class="coffee-btn" style="width:100%" href="https://buymeacoffee.com/abhimanyuvaishnav" target="_blank">☕ Buy Me a Coffee</a>
+  </div>
   <div class="card">
     <h3>Documentation</h3>
     <a class="readme-link" href="/readme.html" target="_blank">📖 Open Full README & Benchmarks</a>
@@ -1379,6 +1402,10 @@ function addMsg(cls, text, tag, origQ, meta, animate = true) {
     sp.onclick = () => speakText(text);
     acts.appendChild(cp); acts.appendChild(sp); acts.appendChild(up); acts.appendChild(dn); acts.appendChild(rg);
     bubble.appendChild(acts);
+    const note = document.createElement('div');
+    note.className = 'ai-note';
+    note.textContent = 'AI can make mistakes. Please double-check important information.';
+    bubble.appendChild(note);
   }
 
   row.appendChild(bubble);

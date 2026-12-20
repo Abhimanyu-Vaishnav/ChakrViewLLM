@@ -26,8 +26,35 @@
     <a href="https://huggingface.co/AbhimanyuVaishnav/chakr-300m-ckpt" target="_blank">Hugging Face Hub</a>
   </div>
   <div class="card">
-    <h2>Overview</h2>
-    <p><b>ChakrGenesis300M</b> is a <b>253M-parameter Small Language Model (SLM)</b> built from scratch for low-resource hardware, paired with a deterministic tool-augmented agent layer for exact math, PDF/document Q&A, verified web search, safe Python execution, and Hinglish support.</p>
+    <h2>Alpha Prototype Notice</h2>
+    <p><b>ChakrView (ChakrGenesis300M)</b> is an <b>early alpha prototype</b> built from scratch (<code>253M</code> parameters) for low-resource hardware. It is <b>not</b> a finished production assistant yet.</p>
+  </div>
+  <div class="card">
+    <h2>What Works Reliably Right Now</h2>
+    <ul>
+      <li><b>Exact & Hinglish Word-Math:</b> Instant deterministic calculation (<code>99 me 99 jod de</code>, <code>seven minus 2</code>).</li>
+      <li><b>PDF & Image Offline OCR:</b> Extracts text from scanned PDFs and images locally with persistent follow-up Q&A.</li>
+      <li><b>Verified Web Search:</b> Cross-checks DuckDuckGo + Wikipedia with confidence gating before saving to memory.</li>
+      <li><b>Hands-Free Voice Mode:</b> Animated waveform, auto-send, spoken reply, and echo-proof barge-in.</li>
+      <li><b>Python Sandbox (local):</b> Runs snippets safely with a 5-second timeout.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h2>Current Limitations (Honest Notes)</h2>
+    <p>Base pretraining is currently only <b>~0.32B tokens (20,000 steps)</b>, compared to 600B+ tokens used by commercial SLMs. Because of this, open-ended facts generated purely from neural weights can hallucinate or be inaccurate. Always double-check important information and use <code>/search</code> for verified facts.</p>
+  </div>
+  <div class="card">
+    <h2>How It Will Be Trained Further</h2>
+    <ul>
+      <li><b>Stage 1 (Pretraining Scale-Up):</b> Continue pretraining from 20K to 50K-100K steps on high-quality educational corpora (<code>cosmopedia</code> / <code>FineWeb-Edu</code>).</li>
+      <li><b>Stage 2 (Multi-Turn SFT):</b> Expand multi-turn English + Hindi + Hinglish conversational fine-tuning.</li>
+      <li><b>Stage 3 (Offline DPO / RLHF):</b> Refine weights safely using verified thumbs feedback collected in <code>memory/rl_feedback.jsonl</code>.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h2>Support This Project</h2>
+    <p>Building an SLM from scratch takes compute and time. If you enjoy following the journey, consider supporting development:</p>
+    <p><a href="https://buymeacoffee.com/abhimanyuvaishnav" target="_blank" style="display:inline-block;background:#ffdd00;color:#2a1810;padding:9px 16px;border-radius:999px;border:1px solid #e6c200;text-decoration:none;font-weight:700">☕ Buy Me a Coffee</a></p>
   </div>
   <div class="card">
     <h2>Verified Benchmarks & Tests</h2>

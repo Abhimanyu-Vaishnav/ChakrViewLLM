@@ -221,6 +221,7 @@ HTML_PAGE = r"""<!doctype html>
   .shell { flex: 1; display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
 
   header {
+    position: relative;
     height: 58px;
     display: flex;
     align-items: center;
@@ -478,7 +479,21 @@ HTML_PAGE = r"""<!doctype html>
   }
   details.reason .r-body { margin-top: 6px; line-height: 1.5; white-space: pre-wrap; }
 
-  .actions { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+  .actions { display: flex; align-items: center; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  .ai-note { margin-top: 6px; font-size: 11px; color: var(--muted); opacity: .82; }
+  .coffee-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    text-decoration: none; font-size: 12px; font-weight: 700;
+    color: #2a1810; background: #ffdd00; border: 1px solid #e6c200;
+    padding: 6px 12px; border-radius: 999px; cursor: pointer;
+    box-shadow: 0 3px 12px rgba(255,221,0,.28);
+    transition: all .18s ease; white-space: nowrap;
+  }
+  .coffee-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(255,221,0,.42); }
+  header::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent); opacity: .6;
+  }
   .act-btn {
     border: 1px solid var(--border);
     background: var(--panel-alt);
@@ -718,7 +733,10 @@ HTML_PAGE = r"""<!doctype html>
     border-radius: 13px;
     padding: 11px 12px;
     box-shadow: var(--shadow-sm);
+    animation: fadeIn .32s ease both;
+    transition: transform .18s ease, box-shadow .18s ease;
   }
+  .card:hover { transform: translateY(-1px); box-shadow: var(--shadow); }
   .card h3 {
     margin: 0 0 8px;
     font-size: 11.5px;
@@ -786,6 +804,7 @@ HTML_PAGE = r"""<!doctype html>
       <span class="status-pill" id="statusPill">Loading...</span>
     </div>
     <div class="h-right">
+      <a class="coffee-btn" href="https://buymeacoffee.com/abhimanyuvaishnav" target="_blank" title="Support ChakrView">☕ Support</a>
       <button class="icon-btn" onclick="openCmd()" title="Command Palette (Ctrl+K)">⌘</button>
       <a class="icon-btn" href="/readme" target="_blank" title="README & Benchmarks">📖</a>
       <button class="icon-btn" id="themeBtn" onclick="toggleTheme()" title="Switch Light/Dark Theme">🌙</button>
@@ -879,6 +898,10 @@ HTML_PAGE = r"""<!doctype html>
     </div>
   </div>
 
+  <div class="card">
+    <h3>Support Development</h3>
+    <a class="coffee-btn" style="width:100%" href="https://buymeacoffee.com/abhimanyuvaishnav" target="_blank">☕ Buy Me a Coffee</a>
+  </div>
   <div class="card">
     <h3>Documentation</h3>
     <a class="readme-link" href="/readme" target="_blank">📖 Open Full README & Benchmarks</a>
@@ -1409,6 +1432,10 @@ function addMsg(cls, text, tag, origQ, meta, animate = true) {
     sp.onclick = () => speakText(text);
     acts.appendChild(cp); acts.appendChild(sp); acts.appendChild(up); acts.appendChild(dn); acts.appendChild(rg);
     bubble.appendChild(acts);
+    const note = document.createElement('div');
+    note.className = 'ai-note';
+    note.textContent = 'AI can make mistakes. Please double-check important information.';
+    bubble.appendChild(note);
   }
 
   row.appendChild(bubble);
@@ -1617,8 +1644,35 @@ README_HTML = r"""<!doctype html>
     <a href="https://huggingface.co/AbhimanyuVaishnav/chakr-300m-ckpt" target="_blank">Hugging Face Hub</a>
   </div>
   <div class="card">
-    <h2>Overview</h2>
-    <p><b>ChakrGenesis300M</b> is a <b>253M-parameter Small Language Model (SLM)</b> built from scratch for low-resource hardware, paired with a deterministic tool-augmented agent layer for exact math, PDF/document Q&A, verified web search, safe Python execution, and Hinglish support.</p>
+    <h2>Alpha Prototype Notice</h2>
+    <p><b>ChakrView (ChakrGenesis300M)</b> is an <b>early alpha prototype</b> built from scratch (<code>253M</code> parameters) for low-resource hardware. It is <b>not</b> a finished production assistant yet.</p>
+  </div>
+  <div class="card">
+    <h2>What Works Reliably Right Now</h2>
+    <ul>
+      <li><b>Exact & Hinglish Word-Math:</b> Instant deterministic calculation (<code>99 me 99 jod de</code>, <code>seven minus 2</code>).</li>
+      <li><b>PDF & Image Offline OCR:</b> Extracts text from scanned PDFs and images locally with persistent follow-up Q&A.</li>
+      <li><b>Verified Web Search:</b> Cross-checks DuckDuckGo + Wikipedia with confidence gating before saving to memory.</li>
+      <li><b>Hands-Free Voice Mode:</b> Animated waveform, auto-send, spoken reply, and echo-proof barge-in.</li>
+      <li><b>Python Sandbox (local):</b> Runs snippets safely with a 5-second timeout.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h2>Current Limitations (Honest Notes)</h2>
+    <p>Base pretraining is currently only <b>~0.32B tokens (20,000 steps)</b>, compared to 600B+ tokens used by commercial SLMs. Because of this, open-ended facts generated purely from neural weights can hallucinate or be inaccurate. Always double-check important information and use <code>/search</code> for verified facts.</p>
+  </div>
+  <div class="card">
+    <h2>How It Will Be Trained Further</h2>
+    <ul>
+      <li><b>Stage 1 (Pretraining Scale-Up):</b> Continue pretraining from 20K to 50K-100K steps on high-quality educational corpora (<code>cosmopedia</code> / <code>FineWeb-Edu</code>).</li>
+      <li><b>Stage 2 (Multi-Turn SFT):</b> Expand multi-turn English + Hindi + Hinglish conversational fine-tuning.</li>
+      <li><b>Stage 3 (Offline DPO / RLHF):</b> Refine weights safely using verified thumbs feedback collected in <code>memory/rl_feedback.jsonl</code>.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h2>Support This Project</h2>
+    <p>Building an SLM from scratch takes compute and time. If you enjoy following the journey, consider supporting development:</p>
+    <p><a href="https://buymeacoffee.com/abhimanyuvaishnav" target="_blank" style="display:inline-block;background:#ffdd00;color:#2a1810;padding:9px 16px;border-radius:999px;border:1px solid #e6c200;text-decoration:none;font-weight:700">☕ Buy Me a Coffee</a></p>
   </div>
   <div class="card">
     <h2>Verified Benchmarks & Tests</h2>
