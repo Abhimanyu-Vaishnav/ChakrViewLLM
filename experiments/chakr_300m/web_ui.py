@@ -1111,22 +1111,27 @@ window.addEventListener('drop', (e) => {
   const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
   if (f) handleFileObj(f);
 });
-// Hands-Free Continuous Voice Conversation (echo-proof: pauses mic while speaking + cooldown)
+// Hands-Free Continuous Voice with Smart Echo-Proof Barge-In (no click needed to interrupt!)
 let rec = null, voiceLoop = false, aiSpeaking = false, lastSpoken = '';
+function isEchoOfAI(heard, spoken) {
+  if (!spoken || !heard) return false;
+  const h = heard.toLowerCase().replace(/[^a-z0-9\s\u0900-\u097f]/g, '').trim();
+  const s = spoken.toLowerCase().replace(/[^a-z0-9\s\u0900-\u097f]/g, '').trim();
+  if (!h) return true;
+  if (s.includes(h)) return true;
+  const hWords = h.split(/\s+/).filter(Boolean);
+  const sSet = new Set(s.split(/\s+/).filter(Boolean));
+  const stopWords = new Set(['stop', 'wait', 'ruko', 'chup', 'sun', 'suno', 'hey', 'okay', 'ok', 'cancel']);
+  if (hWords.some(w => stopWords.has(w))) return false;
+  const overlap = hWords.filter(w => sSet.has(w)).length / hWords.length;
+  return overlap >= 0.5;
+}
 function toggleMic() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) { addMsg('bot', 'Voice input is not supported in this browser. Try Chrome or Edge.', 'Voice', '', null, false); return; }
-  // If AI is currently speaking, tap mic to interrupt it and listen immediately
-  if (aiSpeaking && 'speechSynthesis' in window) {
-    window.speechSynthesis.cancel();
-    aiSpeaking = false;
-    voiceLoop = true;
-    setTimeout(startListeningTurn, 180);
-    return;
-  }
-  if (voiceLoop || rec) {
+  if (voiceLoop || rec || aiSpeaking) {
     voiceLoop = false;
-    if (rec) rec.stop();
+    if (rec) { try { rec.stop(); } catch (_) {} rec = null; }
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     aiSpeaking = false;
     document.getElementById('micBtn').classList.remove('listening');
@@ -1137,7 +1142,7 @@ function toggleMic() {
   startListeningTurn();
 }
 function startListeningTurn() {
-  if (!voiceLoop || rec || aiSpeaking) return;
+  if (!voiceLoop || rec) return;
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const mb = document.getElementById('micBtn');
   const vw = document.getElementById('voiceWave');
@@ -1147,9 +1152,12 @@ function startListeningTurn() {
   rec.interimResults = true;
   rec.continuous = false;
   let finalText = '';
+  let interrupted = false;
   mb.classList.add('listening');
   vw.classList.add('show');
-  vt.textContent = 'Voice conversation ON — speak now...';
+  vt.textContent = aiSpeaking
+    ? 'Speaking — just talk to interrupt...'
+    : 'Voice conversation ON — speak now...';
   rec.onresult = (e) => {
     let interim = '';
     for (let i = e.resultIndex; i < e.results.length; i++) {
@@ -1158,7 +1166,19 @@ function startListeningTurn() {
       else interim += tr;
     }
     const combined = (finalText + interim).trim();
-    vt.textContent = combined || 'Listening...';
+    if (!combined) return;
+    if (aiSpeaking && !interrupted) {
+      // Smart echo check: ignore AI's own voice from speakers, interrupt only on real user speech
+      if (isEchoOfAI(combined, lastSpoken)) {
+        finalText = '';
+        return;
+      }
+      interrupted = true;
+      aiSpeaking = false;
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      if (curTypeTimer) { clearInterval(curTypeTimer); curTypeTimer = null; }
+    }
+    vt.textContent = combined;
     qEl.value = combined;
   };
   rec.onerror = (ev) => {
@@ -1171,46 +1191,34 @@ function startListeningTurn() {
     vw.classList.remove('show');
     rec = null;
     const toSend = qEl.value.trim();
-    // Ignore accidental echo of AI's own last sentence
-    if (toSend && lastSpoken && lastSpoken.toLowerCase().includes(toSend.toLowerCase()) && toSend.length > 6) {
+    if (toSend && isEchoOfAI(toSend, lastSpoken) && !interrupted) {
       qEl.value = '';
-      if (voiceLoop && !isBusy && !aiSpeaking) setTimeout(startListeningTurn, 350);
+      if (voiceLoop && !isBusy) setTimeout(startListeningTurn, 250);
       return;
     }
     if (toSend && !isBusy) send(true);
-    else if (voiceLoop && !isBusy && !aiSpeaking) setTimeout(startListeningTurn, 350);
+    else if (voiceLoop && !isBusy) setTimeout(startListeningTurn, 250);
   };
   try { rec.start(); } catch (_) { rec = null; }
 }
 function speakText(text, onDone) {
   if (!('speechSynthesis' in window)) { if (onDone) onDone(); return; }
-  // Stop mic while AI speaks to prevent speaker echo loop
-  if (rec) { try { rec.stop(); } catch (_) {} rec = null; }
   window.speechSynthesis.cancel();
   aiSpeaking = true;
   lastSpoken = String(text || '');
-  const mb = document.getElementById('micBtn');
-  const vw = document.getElementById('voiceWave');
-  const vt = document.getElementById('voiceTxt');
-  mb.classList.add('listening');
-  vw.classList.add('show');
-  vt.textContent = 'Speaking — tap mic to interrupt';
   const u = new SpeechSynthesisUtterance(text);
   u.lang = /[\u0900-\u097f]/.test(text) ? 'hi-IN' : 'en-IN';
   u.onend = () => {
     aiSpeaking = false;
-    mb.classList.remove('listening');
-    vw.classList.remove('show');
-    // 450ms cooldown so trailing speaker echo never triggers mic
-    if (onDone) setTimeout(onDone, 450);
+    if (onDone && !rec) setTimeout(onDone, 300);
   };
   u.onerror = () => {
     aiSpeaking = false;
-    mb.classList.remove('listening');
-    vw.classList.remove('show');
-    if (onDone) setTimeout(onDone, 450);
+    if (onDone && !rec) setTimeout(onDone, 300);
   };
   window.speechSynthesis.speak(u);
+  // Keep listening during speech with smart echo-proof barge-in
+  if (voiceLoop && !rec) setTimeout(startListeningTurn, 200);
 }
 
 function renderSidebar() {
