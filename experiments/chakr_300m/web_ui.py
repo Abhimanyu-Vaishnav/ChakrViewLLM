@@ -403,6 +403,38 @@ HTML_PAGE = r"""<!doctype html>
     font-size: 22px; font-weight: 700; color: var(--accent);
   }
   #dropOverlay.show { display: flex; }
+  .auth-modal {
+    display: none; position: fixed; inset: 0; z-index: 95;
+    background: rgba(0,0,0,.45); backdrop-filter: blur(5px);
+    align-items: center; justify-content: center;
+  }
+  .auth-modal.open { display: flex; }
+  .auth-box {
+    width: min(390px, 92vw); background: var(--panel); border: 1px solid var(--border);
+    border-radius: 18px; padding: 22px; box-shadow: var(--shadow);
+    display: flex; flex-direction: column; gap: 11px; animation: fadeIn .2s ease;
+  }
+  .auth-box h2 { margin: 0; font-size: 19px; color: var(--text); }
+  .auth-sub { margin: 0; font-size: 12.5px; color: var(--muted); }
+  .auth-in {
+    width: 100%; padding: 10px 12px; border-radius: 10px;
+    border: 1px solid var(--border); background: var(--panel-alt); color: var(--text);
+    font-size: 13.5px; outline: none;
+  }
+  .auth-in:focus { border-color: var(--accent); }
+  .auth-btn {
+    width: 100%; padding: 10px; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--accent); color: #fff; font-weight: 700; font-size: 13.5px;
+    cursor: pointer; transition: all .15s;
+  }
+  .auth-btn:hover { background: var(--accent-hover); }
+  .auth-btn.google { background: var(--panel-alt); color: var(--text); }
+  .auth-msg { font-size: 12px; color: var(--danger); min-height: 16px; }
+  .guest-note {
+    font-size: 11px; color: var(--muted); text-align: center;
+    padding: 5px 8px; border-radius: 8px; background: var(--accent-soft);
+    border: 1px solid var(--border);
+  }
   #cmdModal {
     display: none; position: fixed; inset: 0; z-index: 90;
     background: rgba(0,0,0,.38); backdrop-filter: blur(4px);
@@ -792,6 +824,8 @@ HTML_PAGE = r"""<!doctype html>
   <input id="histSearch" class="hist-search" placeholder="Search chats..." oninput="renderSidebar()">
   <div class="side-label">History</div>
   <div id="histList"></div>
+  <div id="authBadge" class="guest-note">Temporary Guest Mode</div>
+  <button class="act-btn" id="authActionBtn" style="width:100%;padding:7px;font-weight:600" onclick="openAuth()">🔐 Sign In / Sign Up</button>
   <button class="act-btn" style="width:100%;padding:7px" onclick="exportChat()" title="Export active chat as Markdown">⬇ Export .md</button>
 </aside>
 
@@ -916,6 +950,23 @@ HTML_PAGE = r"""<!doctype html>
   </div>
 </div>
 
+<div class="auth-modal" id="authModal" onclick="if(event.target===this)closeAuth()">
+  <div class="auth-box">
+    <h2>Sign in to ChakrView</h2>
+    <p class="auth-sub">Sign in to keep private chat history separate per account. Without login, chats stay temporary in guest mode.</p>
+    <button type="button" class="auth-btn google" onclick="authGoogle()">Continue with Google</button>
+    <div style="text-align:center;font-size:11px;color:var(--muted)">or with verified email</div>
+    <input id="authEmail" class="auth-in" type="email" placeholder="you@example.com">
+    <input id="authPass" class="auth-in" type="password" placeholder="Password (min 6 chars)">
+    <div style="display:flex;gap:8px">
+      <button type="button" class="auth-btn" onclick="authEmailSubmit('signin')">Sign In</button>
+      <button type="button" class="auth-btn google" onclick="authEmailSubmit('signup')">Sign Up</button>
+    </div>
+    <div class="auth-msg" id="authMsg"></div>
+    <button type="button" class="act-btn" style="align-self:flex-end" onclick="closeAuth()">Continue as Guest</button>
+  </div>
+</div>
+
 <script>
 const log = document.getElementById('log');
 const qEl = document.getElementById('q');
@@ -926,14 +977,98 @@ const fileChip = document.getElementById('fileChip');
 const fileChipText = document.getElementById('fileChipText');
 const statusPill = document.getElementById('statusPill');
 
-let sessions = JSON.parse(localStorage.getItem('cv_v2_sessions') || '[]');
+// Auth & Privacy: Guest chats are temporary (RAM-only). Configure Supabase to enable live Google + verified email login.
+const SUPABASE_URL = window.CHAKR_SUPABASE_URL || '';
+const SUPABASE_ANON_KEY = window.CHAKR_SUPABASE_ANON_KEY || '';
+const DISPOSABLE_DOMAINS = new Set(['mailinator.com','tempmail.com','10minutemail.com','guerrillamail.com','yopmail.com','throwawaymail.com','fakeinbox.com']);
+let curUser = null;
+let sessions = [];
+
+function isValidEmailStrict(email) {
+  const m = String(email || '').trim().toLowerCase().match(/^[^\s@]+@([a-z0-9.-]+\.[a-z]{2,})$/);
+  if (!m) return false;
+  return !DISPOSABLE_DOMAINS.has(m[1]);
+}
+function openAuth() {
+  if (curUser) { signOutUser(); return; }
+  document.getElementById('authMsg').textContent = '';
+  document.getElementById('authModal').classList.add('open');
+}
+function closeAuth() { document.getElementById('authModal').classList.remove('open'); }
+function updateAuthUI() {
+  const badge = document.getElementById('authBadge');
+  const ab = document.getElementById('authActionBtn');
+  if (curUser) {
+    badge.textContent = `Signed in: ${curUser.email}`;
+    ab.textContent = 'Sign Out';
+  } else {
+    badge.textContent = 'Temporary Guest Mode';
+    ab.textContent = '🔐 Sign In / Sign Up';
+  }
+}
+function signOutUser() {
+  curUser = null;
+  sessions = [];
+  updateAuthUI();
+  newChat();
+}
+function authGoogle() {
+  const msg = document.getElementById('authMsg');
+  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
+    msg.textContent = 'Add SUPABASE_URL & SUPABASE_ANON_KEY to enable live Google OAuth.';
+    return;
+  }
+  window.location.href = `${SUPABASE_URL}/auth/v1/authorize?provider=google&redirect_to=${encodeURIComponent(window.location.origin)}`;
+}
+async function authEmailSubmit(mode) {
+  const email = document.getElementById('authEmail').value.trim().toLowerCase();
+  const password = document.getElementById('authPass').value;
+  const msg = document.getElementById('authMsg');
+  if (!isValidEmailStrict(email)) {
+    msg.textContent = 'Please enter a valid, non-disposable email address.';
+    return;
+  }
+  if (!password || password.length < 6) {
+    msg.textContent = 'Password must be at least 6 characters.';
+    return;
+  }
+  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
+    msg.textContent = 'Add SUPABASE_URL & SUPABASE_ANON_KEY to enable verified email auth.';
+    return;
+  }
+  const endpoint = mode === 'signup' ? 'signup' : 'token?grant_type=password';
+  try {
+    const r = await fetch(`${SUPABASE_URL}/auth/v1/${endpoint}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_ANON_KEY },
+      body: JSON.stringify({ email, password })
+    });
+    const d = await r.json();
+    if (!r.ok) { msg.textContent = d.error_description || d.msg || 'Auth failed.'; return; }
+    if (mode === 'signup' && !d.access_token) {
+      msg.style.color = 'var(--ok)';
+      msg.textContent = 'Verification email sent! Please confirm your inbox before signing in.';
+      return;
+    }
+    curUser = { id: d.user.id, email: d.user.email, token: d.access_token };
+    sessions = JSON.parse(localStorage.getItem(`cv_u_${curUser.id}_sessions`) || '[]');
+    updateAuthUI(); closeAuth();
+    if (sessions.length) openChat(sessions[0].id); else newChat();
+  } catch (e) {
+    msg.textContent = 'Network error contacting auth server.';
+  }
+}
+
 let curId = null;
 let curAbort = null;
 let isBusy = false;
 let curTypeTimer = null;
 
 function saveSessions() {
-  localStorage.setItem('cv_v2_sessions', JSON.stringify(sessions));
+  // Only persist chats to storage for authenticated users; Guest mode is strictly temporary!
+  if (curUser && curUser.id) {
+    localStorage.setItem(`cv_u_${curUser.id}_sessions`, JSON.stringify(sessions));
+  }
   renderSidebar();
 }
 
