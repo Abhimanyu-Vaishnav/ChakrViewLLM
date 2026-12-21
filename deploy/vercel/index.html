@@ -929,12 +929,33 @@ const fileChip = document.getElementById('fileChip');
 const fileChipText = document.getElementById('fileChipText');
 const statusPill = document.getElementById('statusPill');
 
-// Auth & Privacy: Guest chats are temporary (RAM-only). Configure Supabase to enable live Google + verified email login.
-const SUPABASE_URL = window.CHAKR_SUPABASE_URL || '';
-const SUPABASE_ANON_KEY = window.CHAKR_SUPABASE_ANON_KEY || '';
+// Auth & Privacy: Guest chats are temporary (RAM-only). Live Supabase Google + verified email login.
+const SUPABASE_URL = window.CHAKR_SUPABASE_URL || 'https://ynkydsjgvofomphzgrhx.supabase.co';
+const SUPABASE_ANON_KEY = window.CHAKR_SUPABASE_ANON_KEY || 'sb_publishable_QkEEL7c8a0R79pTviXsBZw_kLdUi_6n';
 const DISPOSABLE_DOMAINS = new Set(['mailinator.com','tempmail.com','10minutemail.com','guerrillamail.com','yopmail.com','throwawaymail.com','fakeinbox.com']);
 let curUser = null;
 let sessions = [];
+
+// Handle OAuth / email-confirmation redirect (#access_token=...)
+(async function handleAuthRedirect() {
+  try {
+    const hash = window.location.hash.replace(/^#/, '');
+    if (!hash.includes('access_token=')) return;
+    const params = new URLSearchParams(hash);
+    const tok = params.get('access_token');
+    if (!tok) return;
+    const r = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+      headers: { 'Authorization': `Bearer ${tok}`, 'apikey': SUPABASE_ANON_KEY }
+    });
+    if (!r.ok) return;
+    const u = await r.json();
+    curUser = { id: u.id, email: u.email, token: tok };
+    sessions = JSON.parse(localStorage.getItem(`cv_u_${curUser.id}_sessions`) || '[]');
+    window.history.replaceState({}, document.title, window.location.pathname);
+    updateAuthUI();
+    if (sessions.length) openChat(sessions[0].id); else newChat();
+  } catch (_) {}
+})();
 
 function isValidEmailStrict(email) {
   const m = String(email || '').trim().toLowerCase().match(/^[^\s@]+@([a-z0-9.-]+\.[a-z]{2,})$/);
