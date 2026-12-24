@@ -2006,6 +2006,16 @@ def is_file_reference(low_q: str) -> bool:
     return any(re.search(p, low_q) for p in patterns)
 
 
+def try_datetime_query(low: str):
+    """Return exact current date/time/day/year when user asks for live clock info."""
+    if not any(k in low for k in ["date", "time", "day", "year", "tarikh", "tareekh", "samay", "waqt", "baje", "din", "saal"]):
+        return None
+    if not any(k in low for k in ["what", "current", "today", "now", "aaj", "abhi", "kya", "kitne", "kaun", "tell", "bata"]):
+        return None
+    now = datetime.now()
+    return now.strftime("Today is %A, %d %B %Y, and the current time is %I:%M %p.")
+
+
 def handle_query(raw_q: str):
     norm = normalize_user_query(raw_q.strip())
     q = auto_route_tool(norm)
@@ -2082,6 +2092,13 @@ def handle_query(raw_q: str):
         steps.append(f"Detected language: {target_lang}, selected matching humor")
         return random.choice(jokes.get(target_lang, jokes["en"])), f"Tool • Humor ({target_lang})", {"steps": steps, "confidence": 95}
 
+    dt_ans = try_datetime_query(low)
+    if dt_ans:
+        ans = apply_lang_pack(dt_ans, target_lang, STATE["lang_packs"])
+        steps.append("Evaluated live system clock (date/time/day/year)")
+        STATE["history"] = f"{STATE['history']}User: {q}\nAssistant: {ans}\n"[-1500:]
+        return ans, "Tool • Live Clock", {"steps": steps, "confidence": 100}
+
     math_ans = try_safe_math(q)
     if math_ans:
         ans = apply_lang_pack(math_ans, target_lang, STATE["lang_packs"])
@@ -2095,13 +2112,15 @@ def handle_query(raw_q: str):
         STATE["history"] = f"{STATE['history']}User: {q}\nAssistant: {ans}\n"[-1500:]
         return ans, "Permanent Memory", {"steps": steps + ["Matched verified entry in Permanent Memory"], "confidence": 92}
 
-    if any(w in low for w in ["what is ", "who is ", "tell me about ", "explain ", "define ", "kya hai", "kaun hai"]):
+    if any(w in low for w in ["what is ", "who is ", "tell me about ", "explain ", "define ", "kya hai", "kaun hai", "prime minister", "president of", "pm of", "cm of", "chief minister", "current ", "latest "]):
         info, conf, sources = web_search_verified(q)
         if info and conf >= 0.6 and verify_relevance(q, info):
             save_memory(STATE["mem_path"], q, info)
             STATE["learned"].append({"q": q, "a": info})
+            ans = smart_format(q, info)
+            STATE["history"] = f"{STATE['history']}User: {q}\nAssistant: {ans}\n"[-1500:]
             steps.extend([f"Auto-verified via {', '.join(sources)} ({conf:.0%})", "Saved to Permanent Memory"])
-            return smart_format(q, info), f"Web Verified • {', '.join(sources)}", {"steps": steps, "confidence": int(conf * 100)}
+            return ans, f"Web Verified • {', '.join(sources)}", {"steps": steps, "confidence": int(conf * 100)}
 
     # Fall back to ChakrGenesis300M neural weights (tighter token budget on CPU for snappy UX)
     hist = STATE["history"]
