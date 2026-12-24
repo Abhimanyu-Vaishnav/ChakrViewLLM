@@ -2225,6 +2225,7 @@ ADMIN_HTML = r"""<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
 <title>ChakrView Owner Analytics</title>
 <style>
 body{font-family:system-ui,-apple-system,sans-serif;background:#0f1117;color:#e5e7eb;margin:0;padding:24px}
@@ -2257,16 +2258,17 @@ th{color:#9ca3af}
   </div>
 </div>
 <script>
+function esc(s){ const d=document.createElement('div'); d.textContent=String(s); return d.innerHTML; }
 async function login(){
   const pw = document.getElementById('pw').value;
-  const r = await fetch('/api/admin/stats',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pw})});
+  const r = await fetch('/api/admin-abhimanyu/stats',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pw})});
   if(!r.ok){ document.getElementById('err').textContent='Invalid password'; return; }
   const d = await r.json();
   document.getElementById('loginBox').style.display='none';
   document.getElementById('dash').style.display='block';
   document.getElementById('uips').textContent=d.unique_ips;
   document.getElementById('treq').textContent=d.total_requests;
-  document.getElementById('rows').innerHTML=d.visitors.map(v=>`<tr><td>${v.ip}</td><td>${v.count}</td><td>${v.first_seen}</td><td>${v.last_seen}</td></tr>`).join('');
+  document.getElementById('rows').innerHTML=d.visitors.map(v=>`<tr><td>${esc(v.ip)}</td><td>${esc(v.count)}</td><td>${esc(v.first_seen)}</td><td>${esc(v.last_seen)}</td></tr>`).join('');
 }
 </script>
 </body>
@@ -2295,9 +2297,10 @@ class WebHandler(BaseHTTPRequestHandler):
         self.wfile.write(json.dumps(obj, ensure_ascii=False).encode("utf-8"))
 
     def do_GET(self):
-        if self.path == "/admin":
+        if self.path == "/admin-abhimanyu":
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("X-Robots-Tag", "noindex, nofollow")
             self.end_headers()
             self.wfile.write(ADMIN_HTML.encode("utf-8"))
             return
@@ -2400,7 +2403,7 @@ class WebHandler(BaseHTTPRequestHandler):
                     "tps": round(toks / elapsed, 1),
                 },
             })
-        if self.path == "/api/admin/stats":
+        if self.path == "/api/admin-abhimanyu/stats":
             if data.get("password", "") != ADMIN_PASS:
                 return self._send_json({"error": "unauthorized"}, 401)
             a = load_analytics()
