@@ -81,6 +81,7 @@ STATE = {
     "learned": [],
     "mem_path": ROOT / "memory" / "learned_facts.jsonl",
     "chat_log_path": ROOT / "memory" / "chat_sessions.jsonl",
+    "analytics_path": ROOT / "memory" / "analytics.json",
     "fb_path": ROOT / "memory" / "rl_feedback.jsonl",
     "lang_packs": {},
 }
@@ -2181,6 +2182,97 @@ def handle_query(raw_q: str):
     return reply, f"{Path(STATE['active_ckpt']).name} • Think:{STATE['think']}", {"steps": steps, "confidence": 42}
 
 
+ADMIN_PASS = os.environ.get("CHAKR_ADMIN_PASS", "chakrview-owner-2026")
+
+
+def get_client_ip(handler):
+    fwd = handler.headers.get("CF-Connecting-IP") or handler.headers.get("X-Forwarded-For", "")
+    if fwd:
+        return fwd.split(",")[0].strip()
+    return handler.client_address[0]
+
+
+def load_analytics():
+    p = STATE["analytics_path"]
+    if p.exists():
+        try:
+            return json.loads(p.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+    return {"total_requests": 0, "ips": {}}
+
+
+def record_visitor(handler):
+    try:
+        ip = get_client_ip(handler)
+        now = datetime.now().isoformat(timespec="seconds")
+        data = load_analytics()
+        data["total_requests"] = data.get("total_requests", 0) + 1
+        ips = data.setdefault("ips", {})
+        if ip not in ips:
+            ips[ip] = {"count": 1, "first_seen": now, "last_seen": now}
+        else:
+            ips[ip]["count"] += 1
+            ips[ip]["last_seen"] = now
+        p = STATE["analytics_path"]
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    except Exception:
+        pass
+
+
+ADMIN_HTML = r"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ChakrView Owner Analytics</title>
+<style>
+body{font-family:system-ui,-apple-system,sans-serif;background:#0f1117;color:#e5e7eb;margin:0;padding:24px}
+.card{max-width:720px;margin:40px auto;background:#181b23;border:1px solid #2a2f3d;border-radius:14px;padding:24px}
+h1{margin:0 0 16px;font-size:20px;color:#f59e0b}
+input,button{padding:10px 14px;border-radius:8px;border:1px solid #333;background:#0f1117;color:#fff;font-size:14px}
+button{background:#f59e0b;color:#111;font-weight:600;border:none;cursor:pointer;margin-left:8px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:18px 0}
+.stat{background:#11131a;padding:16px;border-radius:10px;border:1px solid #262a36}
+.stat b{display:block;font-size:26px;color:#f59e0b}
+table{width:100%;border-collapse:collapse;margin-top:12px;font-size:13px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid #262a36}
+th{color:#9ca3af}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>ChakrView Owner Analytics</h1>
+  <div id="loginBox">
+    <input id="pw" type="password" placeholder="Owner Password">
+    <button onclick="login()">Unlock</button>
+    <p id="err" style="color:#f87171;font-size:13px"></p>
+  </div>
+  <div id="dash" style="display:none">
+    <div class="stats">
+      <div class="stat"><span>Unique IPs</span><b id="uips">0</b></div>
+      <div class="stat"><span>Total Chats</span><b id="treq">0</b></div>
+    </div>
+    <table><thead><tr><th>IP Address</th><th>Chats</th><th>First Seen</th><th>Last Seen</th></tr></thead><tbody id="rows"></tbody></table>
+  </div>
+</div>
+<script>
+async function login(){
+  const pw = document.getElementById('pw').value;
+  const r = await fetch('/api/admin/stats',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pw})});
+  if(!r.ok){ document.getElementById('err').textContent='Invalid password'; return; }
+  const d = await r.json();
+  document.getElementById('loginBox').style.display='none';
+  document.getElementById('dash').style.display='block';
+  document.getElementById('uips').textContent=d.unique_ips;
+  document.getElementById('treq').textContent=d.total_requests;
+  document.getElementById('rows').innerHTML=d.visitors.map(v=>`<tr><td>${v.ip}</td><td>${v.count}</td><td>${v.first_seen}</td><td>${v.last_seen}</td></tr>`).join('');
+}
+</script>
+</body>
+</html>"""
+
+
 class WebHandler(BaseHTTPRequestHandler):
     def log_message(self, format, *args):
         pass
@@ -2203,6 +2295,12 @@ class WebHandler(BaseHTTPRequestHandler):
         self.wfile.write(json.dumps(obj, ensure_ascii=False).encode("utf-8"))
 
     def do_GET(self):
+        if self.path == "/admin":
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(ADMIN_HTML.encode("utf-8"))
+            return
         if self.path == "/readme":
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -2302,9 +2400,17 @@ class WebHandler(BaseHTTPRequestHandler):
                     "tps": round(toks / elapsed, 1),
                 },
             })
+        if self.path == "/api/admin/stats":
+            if data.get("password", "") != ADMIN_PASS:
+                return self._send_json({"error": "unauthorized"}, 401)
+            a = load_analytics()
+            ips = a.get("ips", {})
+            visitors = [{"ip": k, **v} for k, v in sorted(ips.items(), key=lambda x: x[1].get("last_seen", ""), reverse=True)]
+            return self._send_json({"unique_ips": len(ips), "total_requests": a.get("total_requests", 0), "visitors": visitors})
         if self.path == "/api/chat":
             if is_rate_limited(self.client_address[0]):
                 return self._send_json({"reply": "Too many requests. Please wait a minute.", "tag": "Rate Limit", "meta": {"steps": ["Exceeded 30 req/min"], "confidence": 100}}, 429)
+            record_visitor(self)
             t0 = time.perf_counter()
             raw_q = data.get("q", "")
             reply, tag, meta = handle_query(raw_q)
