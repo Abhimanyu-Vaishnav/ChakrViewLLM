@@ -22,16 +22,20 @@ from model_300m import build_300m_model
 from tokenization_chakrview import load_tokenizer_artifacts
 
 
-@torch.no_grad()
+@torch.inference_mode()
 def generate_reply(model, tok, prompt: str, device: str, max_new_tokens: int = 120, temp: float = 0.5, top_k: int = 40, rep_penalty: float = 1.2) -> str:
-    ids = [0] + tok.encode(prompt)
-    x = torch.tensor([ids[-400:]], dtype=torch.long, device=device)
+    ids = ([0] + tok.encode(prompt))[-400:]
+    cur_input = torch.tensor([ids], dtype=torch.long, device=device)
+    past_kv = None
+    generated = []
+    recent = list(ids[-64:])
     for _ in range(max_new_tokens):
         with torch.amp.autocast("cuda", enabled=(device == "cuda")):
-            out = model(x)
-            logits = (out[0] if isinstance(out, tuple) else out)[:, -1, :] / max(temp, 1e-5)
+            out = model(cur_input, past_kv=past_kv, use_cache=True)
+            logits = out[0][:, -1, :] / max(temp, 1e-5)
+            past_kv = out[1]
         if rep_penalty != 1.0:
-            for tid in set(x[0, -64:].tolist()):
+            for tid in set(recent[-64:]):
                 logits[0, tid] = logits[0, tid] / rep_penalty if logits[0, tid] > 0 else logits[0, tid] * rep_penalty
         if top_k > 0:
             v, _ = torch.topk(logits, min(top_k, logits.size(-1)))
@@ -40,8 +44,10 @@ def generate_reply(model, tok, prompt: str, device: str, max_new_tokens: int = 1
         next_id = int(torch.multinomial(probs, num_samples=1).item())
         if next_id == 2:
             break
-        x = torch.cat([x, torch.tensor([[next_id]], dtype=torch.long, device=device)], dim=1)[:, -512:]
-    text = tok.decode(x[0, len(ids[-400:]) :].tolist())
+        generated.append(next_id)
+        recent.append(next_id)
+        cur_input = torch.tensor([[next_id]], dtype=torch.long, device=device)
+    text = tok.decode(generated)
     return text.split("\nUser:")[0].strip()
 
 
