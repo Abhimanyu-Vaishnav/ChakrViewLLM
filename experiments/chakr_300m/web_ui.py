@@ -2108,15 +2108,15 @@ def handle_query(raw_q: str):
     is_cpu = STATE["device"] == "cpu"
     if STATE["think"] == "high":
         prompt = f"{hist}User: {q}\nAssistant (think step-by-step critically, be accurate and concise):"
-        reply = generate_reply(STATE["model"], STATE["tok"], prompt, STATE["device"], max_new_tokens=96 if is_cpu else 160, temp=0.45)
+        reply = generate_reply(STATE["model"], STATE["tok"], prompt, STATE["device"], max_new_tokens=96 if is_cpu else 160, temp=0.65)
         steps.append(f"Generated via {Path(STATE['active_ckpt']).name} on {STATE['device'].upper()} (Think:High)")
     elif STATE["think"] == "low":
         prompt = f"{hist}User: {q}\nAssistant:"
-        reply = generate_reply(STATE["model"], STATE["tok"], prompt, STATE["device"], max_new_tokens=48 if is_cpu else 80, temp=0.4)
+        reply = generate_reply(STATE["model"], STATE["tok"], prompt, STATE["device"], max_new_tokens=48 if is_cpu else 80, temp=0.75)
         steps.append(f"Generated via {Path(STATE['active_ckpt']).name} on {STATE['device'].upper()} (Think:Low)")
     else:
         prompt = f"{hist}User: {q}\nAssistant:"
-        reply = generate_reply(STATE["model"], STATE["tok"], prompt, STATE["device"], max_new_tokens=64 if is_cpu else 120, temp=0.5)
+        reply = generate_reply(STATE["model"], STATE["tok"], prompt, STATE["device"], max_new_tokens=64 if is_cpu else 120, temp=0.8)
         steps.append(f"Generated via {Path(STATE['active_ckpt']).name} on {STATE['device'].upper()} (Think:Medium)")
     STATE["history"] = f"{prompt} {reply}\n"[-1500:]
     return reply, f"{Path(STATE['active_ckpt']).name} • Think:{STATE['think']}", {"steps": steps, "confidence": 42}
