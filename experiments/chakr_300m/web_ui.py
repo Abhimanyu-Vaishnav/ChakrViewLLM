@@ -80,6 +80,7 @@ STATE = {
     "think": "medium",
     "learned": [],
     "mem_path": ROOT / "memory" / "learned_facts.jsonl",
+    "chat_log_path": ROOT / "memory" / "chat_sessions.jsonl",
     "fb_path": ROOT / "memory" / "rl_feedback.jsonl",
     "lang_packs": {},
 }
@@ -2006,6 +2007,39 @@ def is_file_reference(low_q: str) -> bool:
     return any(re.search(p, low_q) for p in patterns)
 
 
+def log_chat_turn(q: str, reply: str):
+    """Persist chat turns to disk for cross-chat memory recall."""
+    if not q or q.strip().lower() in ("/reset",):
+        return
+    try:
+        p = STATE["chat_log_path"]
+        p.parent.mkdir(parents=True, exist_ok=True)
+        entry = {"ts": datetime.now().isoformat(timespec="seconds"), "q": q[:400], "a": reply[:600]}
+        with p.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    except Exception:
+        pass
+
+
+def recall_past_chats(low: str):
+    """Recall recent or keyword-matched past chat turns when user asks about previous chats."""
+    triggers = ["last chat", "previous chat", "pichli chat", "pichle chat", "pehle kya", "kal humne", "remember what", "yaad hai"]
+    if not any(t in low for t in triggers):
+        return None
+    p = STATE["chat_log_path"]
+    if not p.exists():
+        return "Abhi tak koi purani chat history save nahi hui hai."
+    try:
+        lines = [json.loads(l) for l in p.read_text(encoding="utf-8").splitlines() if l.strip()]
+    except Exception:
+        return None
+    if not lines:
+        return "Abhi tak koi purani chat history save nahi hui hai."
+    recent = lines[-5:]
+    summary = "\n".join(f"- **You:** {x['q']}\n  **ChakrView:** {x['a'][:180]}" for x in recent)
+    return f"Here is what we discussed recently:\n{summary}"
+
+
 def try_datetime_query(low: str):
     """Return exact current date/time/day/year when user asks for live clock info."""
     if not any(k in low for k in ["date", "time", "day", "year", "tarikh", "tareekh", "samay", "waqt", "baje", "din", "saal"]):
@@ -2098,6 +2132,12 @@ def handle_query(raw_q: str):
         steps.append("Evaluated live system clock (date/time/day/year)")
         STATE["history"] = f"{STATE['history']}User: {q}\nAssistant: {ans}\n"[-1500:]
         return ans, "Tool • Live Clock", {"steps": steps, "confidence": 100}
+
+    past_ans = recall_past_chats(low)
+    if past_ans:
+        steps.append("Recalled persistent cross-chat memory")
+        STATE["history"] = f"{STATE['history']}User: {q}\nAssistant: {past_ans}\n"[-1500:]
+        return past_ans, "Cross-Chat Memory", {"steps": steps, "confidence": 95}
 
     math_ans = try_safe_math(q)
     if math_ans:
@@ -2266,7 +2306,9 @@ class WebHandler(BaseHTTPRequestHandler):
             if is_rate_limited(self.client_address[0]):
                 return self._send_json({"reply": "Too many requests. Please wait a minute.", "tag": "Rate Limit", "meta": {"steps": ["Exceeded 30 req/min"], "confidence": 100}}, 429)
             t0 = time.perf_counter()
-            reply, tag, meta = handle_query(data.get("q", ""))
+            raw_q = data.get("q", "")
+            reply, tag, meta = handle_query(raw_q)
+            log_chat_turn(raw_q, reply)
             elapsed = max(1e-4, time.perf_counter() - t0)
             toks = len(STATE["tok"].encode(reply)) if STATE.get("tok") else len(reply.split())
             meta["tokens"] = toks
