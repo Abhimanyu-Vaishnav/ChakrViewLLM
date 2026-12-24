@@ -109,14 +109,21 @@ class Attention38M(nn.Module):
         self.out_proj = nn.Linear(cfg.n_q_heads * self.head_dim, cfg.d_model, bias=False)
         self.rotary_emb = RotaryEmbedding(self.head_dim, max_seq_len=cfg.max_seq_len, theta=cfg.rope_theta)
 
-    def forward(self, x: torch.Tensor, mask: Optional[torch.Tensor] = None) -> torch.Tensor:
+    def forward(self, x: torch.Tensor, mask: Optional[torch.Tensor] = None, past_kv: Optional[Tuple[torch.Tensor, torch.Tensor]] = None, use_cache: bool = False):
         B, S, D = x.shape
         q = self.q_proj(x).view(B, S, self.n_q_heads, self.head_dim).transpose(1, 2)
         k = self.k_proj(x).view(B, S, self.n_kv_heads, self.head_dim).transpose(1, 2)
         v = self.v_proj(x).view(B, S, self.n_kv_heads, self.head_dim).transpose(1, 2)
 
-        cos, sin = self.rotary_emb(x, S)
+        past_len = past_kv[0].shape[2] if past_kv is not None else 0
+        cos, sin = self.rotary_emb(x, past_len + S)
+        cos, sin = cos[past_len : past_len + S], sin[past_len : past_len + S]
         q, k = apply_rotary_pos_emb(q, k, cos, sin)
+
+        if past_kv is not None:
+            k = torch.cat([past_kv[0], k], dim=2)
+            v = torch.cat([past_kv[1], v], dim=2)
+        new_kv = (k, v) if use_cache else None
 
         # GQA repeat kv heads
         if self.num_kv_groups > 1:
@@ -124,9 +131,12 @@ class Attention38M(nn.Module):
             v = v.repeat_interleave(self.num_kv_groups, dim=1)
 
         # Scaled dot-product attention
-        out = F.scaled_dot_product_attention(q, k, v, attn_mask=mask, is_causal=(mask is None and S > 1))
+        out = F.scaled_dot_product_attention(q, k, v, attn_mask=mask, is_causal=(mask is None and S > 1 and past_len == 0))
         out = out.transpose(1, 2).contiguous().view(B, S, D)
-        return self.out_proj(out)
+        out = self.out_proj(out)
+        if use_cache:
+            return out, new_kv
+        return out
 
 class FeedForward38M(nn.Module):
     def __init__(self, cfg: Genesis38MConfig):
@@ -146,7 +156,12 @@ class TransformerBlock38M(nn.Module):
         self.ffn_norm = RMSNorm(cfg.d_model, eps=cfg.rms_norm_eps)
         self.ffn = FeedForward38M(cfg)
 
-    def forward(self, x: torch.Tensor, mask: Optional[torch.Tensor] = None) -> torch.Tensor:
+    def forward(self, x: torch.Tensor, mask: Optional[torch.Tensor] = None, past_kv: Optional[Tuple[torch.Tensor, torch.Tensor]] = None, use_cache: bool = False):
+        if use_cache:
+            attn_out, new_kv = self.attn(self.attn_norm(x), mask=mask, past_kv=past_kv, use_cache=True)
+            x = x + attn_out
+            x = x + self.ffn(self.ffn_norm(x))
+            return x, new_kv
         x = x + self.attn(self.attn_norm(x), mask=mask)
         x = x + self.ffn(self.ffn_norm(x))
         return x
@@ -173,10 +188,16 @@ class ChakrGenesis38M(nn.Module):
         elif isinstance(module, nn.Embedding):
             nn.init.normal_(module.weight, mean=0.0, std=0.02)
 
-    def forward(self, input_ids: torch.Tensor, mask: Optional[torch.Tensor] = None) -> Tuple[torch.Tensor, None]:
+    def forward(self, input_ids: torch.Tensor, mask: Optional[torch.Tensor] = None, past_kv: Optional[list] = None, use_cache: bool = False):
         x = self.embedding(input_ids)
-        for layer in self.layers:
-            x = layer(x, mask=mask)
+        new_kvs = [] if use_cache else None
+        for idx, layer in enumerate(self.layers):
+            layer_past = past_kv[idx] if past_kv is not None else None
+            if use_cache:
+                x, nkv = layer(x, mask=mask, past_kv=layer_past, use_cache=True)
+                new_kvs.append(nkv)
+            else:
+                x = layer(x, mask=mask)
         x = self.final_norm(x)
         logits = self.lm_head(x)
-        return logits, None
+        return logits, new_kvs
