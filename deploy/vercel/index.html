@@ -786,12 +786,7 @@
             </div>
           </div>
           <input type="file" id="fileIn" style="display:none" accept=".pdf,.txt,.md,.py,.js,.json,.csv,.html,.css,.log,.png,.jpg,.jpeg,.webp" onchange="uploadFile(event)">
-          <select id="modelSel" class="pill-select" onchange="switchModel(this.value)" title="Select Model"></select>
-          <select id="thinkSel" class="pill-select" onchange="setThink(this.value)" title="Reasoning Depth">
-            <option value="low">Think: Low</option>
-            <option value="medium" selected>Think: Medium</option>
-            <option value="high">Think: High</option>
-          </select>
+          <select id="modelSel" class="pill-select" onchange="onUnifiedSelect(this.value)" title="Model & Thinking"></select>
         </div>
         <div style="display:flex;align-items:center;gap:6px">
           <button type="button" class="attach-pill mic-btn" id="micBtn" onclick="toggleMic()" title="Voice Input">🎙</button>
@@ -1132,19 +1127,40 @@ async function clearFile() {
   showFileChip('');
 }
 
+let curThink = 'medium';
+function onUnifiedSelect(val) {
+  if (!val) return;
+  if (val.startsWith('think:')) {
+    curThink = val.slice(6);
+    setThink(curThink);
+    loadStatus();
+    return;
+  }
+  switchModel(val);
+}
 async function loadStatus() {
   try {
     const d = await (await fetch('/api/status')).json();
     statusPill.textContent = `${d.device.toUpperCase()} • ${d.learned} facts`;
     mSel.innerHTML = '';
     const list = (d.models && d.models.length) ? d.models : [d.active_model || 'No models'];
+    const grpM = document.createElement('optgroup'); grpM.label = 'Models';
     list.forEach(m => {
       const o = document.createElement('option');
       o.value = m;
-      o.textContent = m.split('/').pop();
+      o.textContent = `${m.split('/').pop()} (${curThink})`;
       if (m === d.active_model) o.selected = true;
-      mSel.appendChild(o);
+      grpM.appendChild(o);
     });
+    mSel.appendChild(grpM);
+    const grpT = document.createElement('optgroup'); grpT.label = 'Thinking Depth';
+    [['low', 'Think: Low (Fast)'], ['medium', 'Think: Medium'], ['high', 'Think: High (Deep)']].forEach(([k, lbl]) => {
+      const o = document.createElement('option');
+      o.value = 'think:' + k;
+      o.textContent = (curThink === k ? '✓ ' : '') + lbl;
+      grpT.appendChild(o);
+    });
+    mSel.appendChild(grpT);
     if (d.active_file) showFileChip(d.active_file);
     else showFileChip('');
   } catch (e) {
