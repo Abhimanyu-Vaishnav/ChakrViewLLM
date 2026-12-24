@@ -153,10 +153,14 @@ def main():
                 batch_y.append(lbls)
             x = torch.tensor(batch_x, dtype=torch.long, device=device)
             y = torch.tensor(batch_y, dtype=torch.long, device=device)
+            if (y[:, 1:] != -100).sum() == 0:
+                continue
             with torch.amp.autocast("cuda", enabled=(device == "cuda")):
                 out = model(x[:, :-1])
                 logits = out[0] if isinstance(out, tuple) else out
                 loss = F.cross_entropy(logits.reshape(-1, logits.size(-1)), y[:, 1:].reshape(-1), ignore_index=-100)
+            if not torch.isfinite(loss):
+                continue
             scaler.scale(loss / args.grad_accum).backward()
             total_loss += float(loss.item()) / args.grad_accum
 
